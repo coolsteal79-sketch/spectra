@@ -1,0 +1,87 @@
+// ─── Spectra — Chat Session Persistence ───────────────────────────────────────
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, rmSync, } from 'node:fs';
+import { join } from 'node:path';
+import { getChatsDir } from './config.js';
+export function saveChat(id, messages, provider, model, maxHistorySize = 100) {
+    const dir = getChatsDir();
+    mkdirSync(dir, { recursive: true });
+    const nonSystem = messages.filter(m => m.role !== 'system').slice(-maxHistorySize);
+    if (nonSystem.length === 0)
+        return;
+    const firstContent = nonSystem[0].content.replace(/[\r\n]+/g, ' ').trim();
+    const title = firstContent.length > 60 ? `${firstContent.slice(0, 60)}...` : (firstContent || 'Untitled Chat');
+    const existing = loadChat(id);
+    const session = {
+        id,
+        title: existing?.title && existing.title !== 'Untitled Chat' ? existing.title : title,
+        created: existing?.created ?? new Date().toISOString(),
+        updated: new Date().toISOString(),
+        provider,
+        model,
+        messages: nonSystem,
+    };
+    writeFileSync(join(dir, `${id}.json`), JSON.stringify(session, null, 2), 'utf-8');
+}
+export function loadChat(id) {
+    const safeId = id.replace(/[^a-zA-Z0-9_-]/g, '');
+    const filePath = join(getChatsDir(), `${safeId}.json`);
+    if (!existsSync(filePath))
+        return null;
+    try {
+        return JSON.parse(readFileSync(filePath, 'utf-8'));
+    }
+    catch {
+        return null;
+    }
+}
+export function deleteChat(id) {
+    const safeId = id.replace(/[^a-zA-Z0-9_-]/g, '');
+    const filePath = join(getChatsDir(), `${safeId}.json`);
+    if (!existsSync(filePath))
+        return false;
+    rmSync(filePath, { force: true });
+    return true;
+}
+export function listChats() {
+    const dir = getChatsDir();
+    if (!existsSync(dir))
+        return [];
+    return readdirSync(dir)
+        .filter(f => f.endsWith('.json'))
+        .map(f => {
+        try {
+            return JSON.parse(readFileSync(join(dir, f), 'utf-8'));
+        }
+        catch {
+            return null;
+        }
+    })
+        .filter((s) => s !== null)
+        .sort((a, b) => new Date(b.updated).getTime() - new Date(a.updated).getTime());
+}
+export function chatToMarkdown(session) {
+    const lines = [
+        `# ${session.title}`,
+        '',
+        `- **Provider:** ${session.provider}`,
+        `- **Model:** ${session.model}`,
+        `- **Updated:** ${session.updated}`,
+        '',
+        '---',
+        '',
+    ];
+    for (const m of session.messages) {
+        const label = m.role === 'user' ? 'User' : 'Spectra AI';
+        lines.push(`## ${label}${m.timestamp ? ` (${m.timestamp})` : ''}`, '');
+        if (m.thinking) {
+            lines.push('<details><summary>Thinking</summary>', '', m.thinking, '', '</details>', '');
+        }
+        lines.push(m.content, '', '---', '');
+    }
+    return lines.join('\n');
+}
+export function newChatId() {
+    const now = new Date();
+    return now.toISOString().replace(/[-:T.Z]/g, '').slice(0, 15) + '_' + Math.random().toString(36).slice(2, 6);
+}
+//# sourceMappingURL=chats.js.map
