@@ -1,32 +1,31 @@
-﻿# ═══════════════════════════════════════════════════════════════════════════
-#  Spectra v3.0 — Windows Web & Full-Program Installer
+# ===========================================================================
+#  Spectra v3.0 -- Windows Web & Full-Program Installer
 #  Downloads the full Spectra package directly from the website!
 #  Usage:
 #    irm https://coolsteal79-sketch.github.io/spectra/install.ps1 | iex
 #    irm https://raw.githubusercontent.com/coolsteal79-sketch/spectra/main/install.ps1 | iex
-# ═══════════════════════════════════════════════════════════════════════════
+# ===========================================================================
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 function Show-Banner {
     Write-Host ""
-    Write-Host "   ███████╗██████╗ ███████╗ ██████╗████████╗██████╗  █████╗ " -ForegroundColor Red
-    Write-Host "   ██╔════╝██╔══██╗██╔════╝██╔════╝╚══██╔══╝██╔══██╗██╔══██╗" -ForegroundColor DarkYellow
-    Write-Host "   ███████╗██████╔╝█████╗  ██║        ██║   ██████╔╝███████║" -ForegroundColor Yellow
-    Write-Host "   ╚════██║██╔═══╝ ██╔══╝  ██║        ██║   ██╔══██╗██╔══██║" -ForegroundColor Magenta
-    Write-Host "   ███████║██║     ███████╗╚██████╗   ██║   ██║  ██║██║  ██║" -ForegroundColor DarkMagenta
-    Write-Host "   ╚══════╝╚═╝     ╚══════╝ ╚═════╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═╝" -ForegroundColor DarkMagenta
+    Write-Host "   ____  ____  _____ ____ _____ ____      _    " -ForegroundColor Red
+    Write-Host "  / ___||  _ \| ____/ ___|_   _|  _ \    / \   " -ForegroundColor DarkYellow
+    Write-Host "  \___ \| |_) |  _|| |     | | | |_) |  / _ \  " -ForegroundColor Yellow
+    Write-Host "   ___) |  __/| |__| |___  | | |  _ <  / ___ \ " -ForegroundColor Magenta
+    Write-Host "  |____/|_|   |_____\____| |_| |_| \_\/_/   \_\" -ForegroundColor DarkMagenta
     Write-Host ""
-    Write-Host "   Spectra v3.0 — Next-Gen Terminal & Studio AI Coding Engine" -ForegroundColor Yellow
-    Write-Host "   Solar Obsidian Edition · by coolsteal79-sketch" -ForegroundColor DarkGray
+    Write-Host "  Spectra v3.0 -- Next-Gen Terminal & Studio AI Coding Engine" -ForegroundColor Yellow
+    Write-Host "  Solar Obsidian Edition | by coolsteal79-sketch" -ForegroundColor DarkGray
     Write-Host ""
 }
 
 function Write-Step { param($m) Write-Host "  [*] $m" -ForegroundColor Yellow }
-function Write-Ok   { param($m) Write-Host "  [✓] $m" -ForegroundColor Green }
+function Write-Ok   { param($m) Write-Host "  [OK] $m" -ForegroundColor Green }
 function Write-Warn { param($m) Write-Host "  [!] $m" -ForegroundColor DarkYellow }
-function Write-Err  { param($m) Write-Host "  [✗] $m" -ForegroundColor Red }
+function Write-Err  { param($m) Write-Host "  [X] $m" -ForegroundColor Red }
 
 $installRoot = Join-Path $env:USERPROFILE '.spectra'
 $appDir      = Join-Path $installRoot 'app'
@@ -83,7 +82,7 @@ if (-not $nodeVersionOk) {
     Write-Ok "Node.js $(node -v) detected"
 }
 
-# 2. Download full Spectra program from website (or local copy if running offline from cloned folder)
+# 2. Download full Spectra program from website (or local copy if running from cloned repo)
 $localPkg = $null
 if ($PSScriptRoot) {
     $candidate = Join-Path $PSScriptRoot 'package.json'
@@ -130,7 +129,6 @@ if ($localPkg -and (Test-Path (Join-Path $localPkg 'dist\index.js'))) {
     if (Test-Path $tmpExt) { Remove-Item $tmpExt -Recurse -Force }
     Expand-Archive -Path $tmpZip -DestinationPath $tmpExt -Force
 
-    # Handle either flat bundle or nested repo-main folder
     $sourceRoot = $tmpExt
     if (-not (Test-Path (Join-Path $sourceRoot 'package.json'))) {
         $nested = Get-ChildItem -Path $tmpExt -Directory | Select-Object -First 1
@@ -148,7 +146,6 @@ if ($localPkg -and (Test-Path (Join-Path $localPkg 'dist\index.js'))) {
     Write-Ok "Downloaded & extracted full program to $appDir"
 }
 
-# Build only if dist/ wasn't pre-packaged
 if (-not (Test-Path (Join-Path $appDir 'dist\index.js')) -and (Test-Path (Join-Path $appDir 'tsconfig.json'))) {
     Write-Step "Building TypeScript sources..."
     Push-Location $appDir
@@ -157,7 +154,7 @@ if (-not (Test-Path (Join-Path $appDir 'dist\index.js')) -and (Test-Path (Join-P
     Write-Ok "Build completed"
 }
 
-# 3. Install global 'spectra' shim (works in CMD, PowerShell, Terminal without ExecutionPolicy issues)
+# 3. Install global 'spectra' shim
 Write-Step "Registering global 'spectra' command..."
 New-Item -ItemType Directory -Path $binDir -Force | Out-Null
 $shimContent = @"
@@ -189,9 +186,9 @@ if (Test-Path $iconScript) {
 }
 
 Write-Host ""
-Write-Host "  ══════════════════════════════════════════════════════" -ForegroundColor Green
+Write-Host "  ======================================================" -ForegroundColor Green
 Write-Host "    Spectra v3.0 installed successfully!" -ForegroundColor Green
-Write-Host "  ══════════════════════════════════════════════════════" -ForegroundColor Green
+Write-Host "  ======================================================" -ForegroundColor Green
 Write-Host ""
 Write-Host "    CLI Mode:     spectra" -ForegroundColor Yellow
 Write-Host "    Studio GUI:   spectra --gui" -ForegroundColor Magenta

@@ -1,6 +1,6 @@
-# ═══════════════════════════════════════════════════════════════════════════
-#  Spectra v3.0 — Create Desktop & Start Menu Shortcuts
-# ═══════════════════════════════════════════════════════════════════════════
+# ===========================================================================
+#  Spectra v3.0 -- Create Desktop & Start Menu Shortcuts
+# ===========================================================================
 $ErrorActionPreference = 'Stop'
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
@@ -28,7 +28,7 @@ function New-SpectraShortcut {
     $sc.Save()
 }
 
-New-SpectraShortcut (Join-Path $desktop 'Spectra.lnk') '' 'Spectra AI — Terminal & Studio Code Engine'
+New-SpectraShortcut (Join-Path $desktop 'Spectra.lnk') '' 'Spectra AI -- Terminal & Studio Code Engine'
 New-SpectraShortcut (Join-Path $desktop 'Spectra Studio.lnk') '--gui' 'Spectra Studio GUI'
 
 if (-not (Test-Path $startMenu)) { New-Item -ItemType Directory -Path $startMenu -Force | Out-Null }
@@ -36,5 +36,5 @@ New-SpectraShortcut (Join-Path $startMenu 'Spectra CLI.lnk') '' 'Spectra CLI'
 New-SpectraShortcut (Join-Path $startMenu 'Spectra Studio GUI.lnk') '--gui' 'Spectra Studio GUI'
 
 Write-Host ""
-Write-Host "  ✓ Shortcuts created on Desktop and Start Menu!" -ForegroundColor Green
+Write-Host "  [OK] Shortcuts created on Desktop and Start Menu!" -ForegroundColor Green
 Write-Host ""
