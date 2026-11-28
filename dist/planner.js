@@ -1,4 +1,3 @@
-// ─── Spectra — Plan, Reasoning & Command Extractor + Stream Tag Splitter ───────
 import { box, th } from './ui.js';
 import { t } from './i18n.js';
 import { isDangerousCommand } from './executor.js';
@@ -19,29 +18,14 @@ export function extractReasoning(text, externalThinking = '') {
             plan.push({ index: parseInt(m[1], 10), text: m[2].trim(), status: 'pending' });
         }
     }
-    if (plan.length === 0) {
-        const lines = text.split('\n');
-        let inList = false;
-        for (const line of lines) {
-            const stepMatch = line.match(/^\s*(\d+)\.\s+\*\*(.+?)\*\*/);
-            if (stepMatch) {
-                plan.push({ index: parseInt(stepMatch[1], 10), text: stepMatch[2].trim(), status: 'pending' });
-                inList = true;
-            }
-            else if (inList && !line.trim()) {
-                break;
-            }
-        }
-    }
     return { thinking, plan };
 }
 export function displayReasoning(reasoning) {
     if (reasoning.thinking) {
         const allLines = reasoning.thinking.split('\n');
-        const lines = allLines.slice(0, 14).map(l => th('muted', l.length > 74 ? l.slice(0, 71) + '...' : l));
-        if (allLines.length > 14) {
-            lines.push(th('muted', `... (+${allLines.length - 14} lines)`));
-        }
+        const lines = allLines.slice(0, 12).map(l => th('muted', l.length > 74 ? l.slice(0, 71) + '...' : l));
+        if (allLines.length > 12)
+            lines.push(th('muted', `... (+${allLines.length - 12} lines)`));
         console.log(box(t('reasoning_title'), lines, 80));
         console.log('');
     }
@@ -73,12 +57,7 @@ export function extractCommands(text) {
             shell = 'bash';
         else
             shell = 'powershell';
-        commands.push({
-            shell,
-            code,
-            lang,
-            dangerous: isDangerousCommand(code),
-        });
+        commands.push({ shell, code, lang, dangerous: isDangerousCommand(code) });
     }
     return commands;
 }
@@ -88,22 +67,32 @@ export function cleanResponse(text) {
         .replace(/<plan>[\s\S]*?<\/plan>/gi, '')
         .trim();
 }
-/**
- * Splits incoming streamed content so <thinking>...</thinking> blocks are routed
- * live to the thinking stream while normal tokens go to content.
- */
 export class ThinkingStreamSplitter {
     buffer = '';
-    inThinking = false;
+    mode = 'content';
     push(chunk, onThinking, onContent) {
         this.buffer += chunk;
         while (this.buffer.length > 0) {
-            if (!this.inThinking) {
-                const openIdx = this.buffer.search(/<thinking>/i);
+            if (this.mode === 'content') {
+                const tIdx = this.buffer.search(/<thinking>/i);
+                const pIdx = this.buffer.search(/<plan>/i);
+                let openIdx = -1;
+                let nextMode = 'thinking';
+                let openLen = 10;
+                if (tIdx !== -1 && (pIdx === -1 || tIdx < pIdx)) {
+                    openIdx = tIdx;
+                    nextMode = 'thinking';
+                    openLen = '<thinking>'.length;
+                }
+                else if (pIdx !== -1) {
+                    openIdx = pIdx;
+                    nextMode = 'plan';
+                    openLen = '<plan>'.length;
+                }
                 if (openIdx === -1) {
-                    // Keep trailing partial "<thinking" prefix safely buffered
                     const lt = this.buffer.lastIndexOf('<');
-                    if (lt !== -1 && '<thinking>'.startsWith(this.buffer.slice(lt).toLowerCase())) {
+                    const tail = lt !== -1 ? this.buffer.slice(lt).toLowerCase() : '';
+                    if (lt !== -1 && ('<thinking>'.startsWith(tail) || '<plan>'.startsWith(tail))) {
                         const safe = this.buffer.slice(0, lt);
                         if (safe)
                             onContent?.(safe);
@@ -115,42 +104,43 @@ export class ThinkingStreamSplitter {
                     }
                     break;
                 }
-                if (openIdx > 0) {
+                if (openIdx > 0)
                     onContent?.(this.buffer.slice(0, openIdx));
-                }
-                this.buffer = this.buffer.slice(openIdx + '<thinking>'.length);
-                this.inThinking = true;
+                this.buffer = this.buffer.slice(openIdx + openLen);
+                this.mode = nextMode;
             }
             else {
-                const closeIdx = this.buffer.search(/<\/thinking>/i);
+                const closeTag = this.mode === 'thinking' ? '</thinking>' : '</plan>';
+                const closeRe = this.mode === 'thinking' ? /<\/thinking>/i : /<\/plan>/i;
+                const closeIdx = this.buffer.search(closeRe);
                 if (closeIdx === -1) {
                     const lt = this.buffer.lastIndexOf('<');
-                    if (lt !== -1 && '</thinking>'.startsWith(this.buffer.slice(lt).toLowerCase())) {
+                    if (lt !== -1 && closeTag.startsWith(this.buffer.slice(lt).toLowerCase())) {
                         const safe = this.buffer.slice(0, lt);
-                        if (safe)
+                        if (safe && this.mode === 'thinking')
                             onThinking?.(safe);
                         this.buffer = this.buffer.slice(lt);
                     }
                     else {
-                        onThinking?.(this.buffer);
+                        if (this.mode === 'thinking')
+                            onThinking?.(this.buffer);
                         this.buffer = '';
                     }
                     break;
                 }
-                if (closeIdx > 0) {
+                if (closeIdx > 0 && this.mode === 'thinking')
                     onThinking?.(this.buffer.slice(0, closeIdx));
-                }
-                this.buffer = this.buffer.slice(closeIdx + '</thinking>'.length);
-                this.inThinking = false;
+                this.buffer = this.buffer.slice(closeIdx + closeTag.length);
+                this.mode = 'content';
             }
         }
     }
     flush(onThinking, onContent) {
         if (!this.buffer)
             return;
-        if (this.inThinking)
+        if (this.mode === 'thinking')
             onThinking?.(this.buffer);
-        else
+        else if (this.mode === 'content')
             onContent?.(this.buffer);
         this.buffer = '';
     }

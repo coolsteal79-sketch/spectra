@@ -1,0 +1,264 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: users
+// Document ID: {userId} (must match Firebase Auth UID)
+// Required Fields:
+//   - uid: string (required, 1..128 chars, must equal {userId}, immutable on update)
+//   - email: string (required, 0..254 chars, empty string or valid email format;
+//                    for non-admin writes, must match request.auth.token.email when present)
+//   - linkedCli: bool (required, whether Spectra CLI is currently linked)
+//   - linkedAt: string (required, 0..64 chars, ISO timestamp string from link flow)
+//   - updatedAt: timestamp (required, last modification timestamp;
+//                           for non-admin writes, must equal request.time)
+//
+// Optional Admin-Controlled Fields (writable ONLY by verified admin):
+//   - blocked: bool (optional, whether account is blocked by admin)
+//   - blockReason: string (optional, 0..500 chars, reason shown to blocked user)
+//   - adminMessage: string (optional, 0..1000 chars, banner/notice from admin)
+//   - giftedApiKey: string (optional, 0..300 chars, admin-provisioned API key)
+//   - giftedProvider: string (optional, 0..40 chars, allowed values:
+//                             '', 'openrouter', 'deepseek', 'nararouter', 'yandexgpt',
+//                             'groq', 'openai', 'claude', 'gemini', 'custom')
+//   - giftedModel: string (optional, 0..120 chars, optional gifted model override)
+//   - apiKeyRevokedAt: string (optional, 0..64 chars, ISO timestamp when gifted key was revoked)
+//
+// Access Summary:
+//   - users/{userId}:
+//       get: owner (request.auth.uid == userId) or verified admin
+//       list: verified admin only (prevents PII/API key enumeration)
+//       create: owner (core fields only, no admin fields, server timestamp & token email match) or verified admin
+//       update: owner (only when not blocked; core fields only via merge, admin fields & uid immutable,
+//                      server timestamp & token email match) or verified admin (uid immutable)
+//       delete: verified admin only
+//   - All other collections/subcollections: denied by default.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if user owns the resource by document ID
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if user owns the existing document by its stored uid field
+    function isDocOwner() {
+      return isAuthenticated() &&
+             'uid' in resource.data &&
+             request.auth.uid == resource.data.uid;
+    }
+
+    // Check if caller is the bootstrapped verified admin
+    function isAdmin() {
+      return request.auth != null &&
+             'email' in request.auth.token &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email == 'sonagemini8@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    // Verify UID hasn't been tampered with on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return !('uid' in resource.data) ||
+             ('uid' in request.resource.data && request.resource.data.uid == resource.data.uid);
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate required string field type and length
+    function validStringLength(field, minLen, maxLen) {
+      return field in request.resource.data &&
+             request.resource.data[field] is string &&
+             request.resource.data[field].size() >= minLen &&
+             request.resource.data[field].size() <= maxLen;
+    }
+
+    // Validate optional string (if present, must be string and within length)
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    // Validate optional bool (if present, must be bool)
+    function isValidOptionalBool(field) {
+      return !(field in request.resource.data) ||
+             request.resource.data[field] is bool;
+    }
+
+    // Validate email format (disallows markup/XSS characters)
+    function isValidEmail(email) {
+      return email is string &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate that protected fields have not been added, modified, or removed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function userCoreFields() {
+      return ['uid', 'email', 'linkedCli', 'linkedAt', 'updatedAt'];
+    }
+
+    function adminControlledFields() {
+      return [
+        'blocked',
+        'blockReason',
+        'adminMessage',
+        'giftedApiKey',
+        'giftedProvider',
+        'giftedModel',
+        'apiKeyRevokedAt'
+      ];
+    }
+
+    function allUserFields() {
+      return [
+        'uid',
+        'email',
+        'linkedCli',
+        'linkedAt',
+        'updatedAt',
+        'blocked',
+        'blockReason',
+        'adminMessage',
+        'giftedApiKey',
+        'giftedProvider',
+        'giftedModel',
+        'apiKeyRevokedAt'
+      ];
+    }
+
+    // Validate giftedProvider against allowed provider identifiers
+    function isValidGiftedProvider() {
+      return !('giftedProvider' in request.resource.data) ||
+             (request.resource.data.giftedProvider is string &&
+              request.resource.data.giftedProvider in [
+                '',
+                'openrouter',
+                'deepseek',
+                'nararouter',
+                'yandexgpt',
+                'groq',
+                'openai',
+                'claude',
+                'gemini',
+                'custom'
+              ]);
+    }
+
+    // Validate complete users/{userId} document schema, types, and size bounds
+    function isValidUser(userId) {
+      return isAuthenticated() &&
+             hasRequiredFields(userCoreFields()) &&
+             hasOnlyAllowedFields(allUserFields()) &&
+             validStringLength('uid', 1, 128) &&
+             request.resource.data.uid == userId &&
+             validStringLength('email', 0, 254) &&
+             (request.resource.data.email.size() == 0 || isValidEmail(request.resource.data.email)) &&
+             request.resource.data.linkedCli is bool &&
+             validStringLength('linkedAt', 0, 64) &&
+             request.resource.data.updatedAt is timestamp &&
+             (
+               isAdmin() ||
+               (
+                 request.resource.data.updatedAt == request.time &&
+                 (!('email' in request.auth.token) || request.resource.data.email == request.auth.token.email)
+               )
+             ) &&
+             isValidOptionalBool('blocked') &&
+             isValidOptionalString('blockReason', 0, 500) &&
+             isValidOptionalString('adminMessage', 0, 1000) &&
+             isValidOptionalString('giftedApiKey', 0, 300) &&
+             isValidOptionalString('giftedProvider', 0, 40) &&
+             isValidGiftedProvider() &&
+             isValidOptionalString('giftedModel', 0, 120) &&
+             isValidOptionalString('apiKeyRevokedAt', 0, 64);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Owner can read their own profile (used by CLI syncAccountWithFirestore).
+      // Only verified admin can list all user documents (used by Spectra-Admin).
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+
+      // Owner can create their profile from link.html with core fields only.
+      // Admin can create any valid user document.
+      allow create: if isValidUser(userId) && (
+        (
+          isOwner(userId) &&
+          uidUnchanged() &&
+          hasOnlyAllowedFields(userCoreFields())
+        ) ||
+        isAdmin()
+      );
+
+      // Owner can only update core fields (e.g. setDoc(..., { merge: true }) in link.html)
+      // when not blocked, without changing uid or touching any admin-controlled fields.
+      // Owner may re-link (linkedCli: true) if unlinked by admin as long as blocked != true.
+      // Admin can update any allowed fields while preserving immutable uid.
+      allow update: if isValidUser(userId) &&
+                       uidNotModified() && (
+        (
+          isOwner(userId) &&
+          (!('uid' in resource.data) || isDocOwner()) &&
+          !('blocked' in resource.data && resource.data.blocked == true) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(userCoreFields()) &&
+          areImmutableFieldsUnchanged(adminControlledFields())
+        ) ||
+        isAdmin()
+      );
+
+      // Only verified admin can delete user documents.
+      allow delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // Default Deny All Other Paths & Subcollections
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

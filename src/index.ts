@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// ─── Spectra AI — Entry Point ──────────────────────────────────────────────────
 import * as readline from 'node:readline';
 import { existsSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -7,7 +6,7 @@ import { loadConfig, saveConfig, getConfigDir, getConfigFile } from './config.js
 import { resetGuardLock } from './guard.js';
 import { setLang } from './i18n.js';
 import { setTheme } from './ui.js';
-import { runSetup, startRepl } from './cli.js';
+import { ensureSpectraActivated, runSetup, startRepl } from './cli.js';
 import { launchGui } from './gui.js';
 import type { LangCode, ShellType, ThemeName, ThinkingStyle } from './types.js';
 
@@ -26,25 +25,24 @@ if (hasFlag('--uninstall')) {
 }
 
 if (hasFlag('--version', '-v')) {
-  console.log('Spectra AI v3.0.0');
+  console.log('Spectra v3.1.0');
   process.exit(0);
 }
 
 if (hasFlag('--help', '-h')) {
   console.log(`
-  Spectra AI v3.0.0 — Terminal & Studio AI Coding Engine
+  Spectra v3.1.0 — Terminal & Studio Workspace
 
   Usage:
     spectra                       Start interactive CLI
-    spectra --gui                 Launch Spectra Studio GUI
-    spectra --turbo               Start in Turbo mode (auto-execute)
-    spectra --visibility          Start in Visibility mode (confirm commands)
-    spectra --dry-run             Preview commands without executing
-    spectra -w <path>             Set workspace folder
+    spectra --gui                 Launch Spectra Studio
+    spectra --turbo               Start in Turbo mode
+    spectra --visibility          Start in Visibility mode
+    spectra -w <path>             Set allowed working folder
     spectra --shell <ps|cmd|bash> Set active shell
-    spectra --theme <name>        Set theme (solar_obsidian, crimson_eclipse, ...)
-    spectra --lang <code>         Set language (en, ru, uk, es, de, ...)
-    spectra --style <name>        Set thinking style (prism_hud, neural_stream, ...)
+    spectra --theme <name>        Set theme
+    spectra --lang <code>         Set language
+    spectra --style <name>        Set view style (hud, stream, minimal)
     spectra --version             Show version
   `);
   process.exit(0);
@@ -60,7 +58,6 @@ if (hasFlag('--unlock-guard')) {
 
 if (hasFlag('--turbo')) cfg.mode = 'turbo';
 if (hasFlag('--visibility')) cfg.mode = 'visibility';
-if (hasFlag('--dry-run')) cfg.mode = 'dry-run';
 
 const wsArg = getFlagValue('-w') ?? getFlagValue('--workspace');
 if (wsArg && existsSync(resolve(wsArg))) cfg.workspace = resolve(wsArg);
@@ -82,9 +79,7 @@ if (langArg) cfg.lang = langArg as LangCode;
 const styleArg = getFlagValue('--style');
 if (styleArg) cfg.thinkingStyle = styleArg as ThinkingStyle;
 
-process.on('SIGINT', () => {
-  // Handled by REPL
-});
+process.on('SIGINT', () => {});
 
 async function main() {
   setLang(cfg.lang);
@@ -93,6 +88,11 @@ async function main() {
   if (hasFlag('--gui')) {
     launchGui(cfg);
     return;
+  }
+
+  const activated = await ensureSpectraActivated(cfg);
+  if (!activated) {
+    process.exit(1);
   }
 
   const isFirstRun = !existsSync(getConfigFile());

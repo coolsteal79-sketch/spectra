@@ -1,170 +1,62 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="solar_obsidian">
+<html lang="ru">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Spectra v3.0 — Terminal & Studio AI Coding Engine</title>
+  <title>Spectra — Terminal &amp; Studio Workspace</title>
   <link rel="stylesheet" href="style.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
   <nav class="navbar">
     <div class="nav-brand">
-      <svg viewBox="0 0 64 64" width="36" height="36" fill="none">
-        <defs>
-          <linearGradient id="spG" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="var(--primary)"/>
-            <stop offset="55%" stop-color="var(--gold)"/>
-            <stop offset="100%" stop-color="var(--secondary)"/>
-          </linearGradient>
-        </defs>
-        <polygon points="32,5 57,22 48,54 16,54 7,22" fill="rgba(255,107,53,0.12)" stroke="url(#spG)" stroke-width="2.5" stroke-linejoin="round"/>
-        <polyline points="32,5 32,33 57,22" stroke="url(#spG)" stroke-width="1.8" opacity=".7"/>
-        <polyline points="7,22 32,33 16,54" stroke="url(#spG)" stroke-width="1.8" opacity=".7"/>
-        <line x1="32" y1="33" x2="48" y2="54" stroke="url(#spG)" stroke-width="1.8" opacity=".7"/>
-        <text x="32" y="39" text-anchor="middle" font-size="13" font-weight="800" fill="#f5f2f8" font-family="JetBrains Mono,monospace">&gt;_</text>
+      <svg width="32" height="32" viewBox="0 0 64 64" fill="none">
+        <defs><linearGradient id="sg" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#ff6b35"/><stop offset="100%" stop-color="#fbbf24"/></linearGradient></defs>
+        <rect x="4" y="4" width="56" height="56" rx="16" fill="#181524" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
+        <path d="M44 18H24L18 25L24 32H40L46 39L40 46H20" stroke="url(#sg)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      <span class="brand-text gradient-text">SPECTRA</span>
-      <span class="ver-pill">v3.0</span>
+      <span class="brand-text">Spectra</span>
     </div>
     <div class="nav-links">
-      <a href="#features">Features</a>
-      <a href="#install">Download</a>
-      <a href="#palettes">Palettes</a>
+      <a href="#install">Install</a>
+      <a href="auth.html">Spectra ID</a>
       <a href="https://github.com/coolsteal79-sketch/spectra" target="_blank">GitHub</a>
     </div>
   </nav>
 
   <header class="hero">
-    <div class="hero-glow"></div>
-    <div class="hero-content">
-      <div class="hero-badge">Solar Obsidian Edition · CLI + Studio GUI</div>
-      <h1 class="hero-title">Watch AI Think &amp; Build inside <span class="gradient-text">Spectra</span></h1>
-      <p class="hero-tagline">
-        Real-time reasoning streams, 20 languages, 10 color palettes, 35+ settings, multi-shell execution, and synchronized Windows Guard moderation.
-      </p>
-      <div class="hero-actions">
-        <a href="downloads/spectra-full.zip" class="btn btn-primary" download>⬇ Download Full Program (.zip)</a>
-        <a href="Spectra-Setup.cmd" class="btn btn-secondary" download>🪟 Download Windows Installer (.cmd)</a>
-        <a href="#install" class="btn btn-outline">One-Line Install</a>
-      </div>
-    </div>
-
-    <div class="terminal-preview">
-      <div class="terminal-bar">
-        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
-        <span class="terminal-title">spectra · prism_hud · solar_obsidian</span>
-      </div>
-      <div class="terminal-body">
-<pre><code><span class="t-prompt">◆ spectra in my-app [👁VIS·ps] ❯</span> <span class="t-cmd">Build a rate-limited auth API</span>
-<span class="t-think">⠋ [1.4s · 48 tok] Deep reasoning... │ Designing token bucket + middleware...</span>
-<span class="t-box">╭─ 💭 Live Reasoning ────────────────────────────────────────╮
-│ Evaluating Redis vs in-memory sliding window...            │
-╰────────────────────────────────────────────────────────────╯</span>
-<span class="t-plan">╭─ 📋 Execution Plan ────────────────────────────────────────╮
-│ ✓ 1. Create src/middleware/rateLimit.ts                    │
-│ ▸ 2. Wire Express routes &amp; run test suite                  │
-╰────────────────────────────────────────────────────────────╯</span>
-<span class="t-success">✦ deepseek-r1 · 2.18s · 64.5 tok/s · 294 tok</span></code></pre>
-      </div>
+    <h1>Spectra <span class="accent">Workspace</span></h1>
+    <p class="tagline">
+      Terminal command runner, Studio interface, working-folder isolation, Spectra ID linking, and standalone Windows build without Node.js.
+    </p>
+    <div class="actions">
+      <a href="https://github.com/coolsteal79-sketch/spectra/releases/latest/download/Spectra.exe" class="btn btn-pri">Spectra.exe (No Node.js)</a>
+      <a href="downloads/spectra-full.zip" class="btn btn-sec" download>Full Archive (.zip)</a>
+      <a href="auth.html" class="btn btn-out">Spectra ID Sign In</a>
     </div>
   </header>
 
-  <section id="features" class="section">
-    <h2 class="section-title">Built <span class="gradient-text">100× Stronger</span></h2>
-    <div class="features-grid">
-      <div class="feature-card">
-        <div class="f-icon">🧠</div>
-        <h3>Live AI Thinking HUD</h3>
-        <p>Watch live reasoning tokens, execution plans, active steps, and token speed in 4 selectable styles: Prism HUD, Neural Stream, Cyber Matrix, and Minimal Zen.</p>
-      </div>
-      <div class="feature-card">
-        <div class="f-icon">🖥</div>
-        <h3>Dual CLI + Studio GUI</h3>
-        <p>TrueColor syntax-highlighted REPL and an SSE-streaming web studio with file explorer, drag-and-drop images, inline command approval, and docked terminal.</p>
-      </div>
-      <div class="feature-card">
-        <div class="f-icon">🛡</div>
-        <h3>2-Strike Windows Guard</h3>
-        <p>Detects swearing, unprovoked AI abuse, and attempts to coerce AI into cursing. Synchronized across CLI &amp; GUI via a persistent Windows root lock file.</p>
-      </div>
-      <div class="feature-card">
-        <div class="f-icon">⚙️</div>
-        <h3>35+ Real Settings</h3>
-        <p>Every parameter actually works: temperature, top-p, context window trimming, reasoning effort, retries, dangerous command safety, sound effects, and shortcuts.</p>
-      </div>
-      <div class="feature-card">
-        <div class="f-icon">🌐</div>
-        <h3>20 Full Languages</h3>
-        <p>Synchronized CLI &amp; Studio dictionary across 20 languages including Russian, English, Ukrainian, Spanish, German, French, Chinese, Japanese, Korean, and RTL Arabic.</p>
-      </div>
-      <div class="feature-card">
-        <div class="f-icon">📦</div>
-        <h3>Zero-Dependency Web Bundle</h3>
-        <p>The installer downloads the entire self-contained program directly from this website — zero npm dependency errors and automatic portable Node fallback.</p>
-      </div>
-    </div>
-  </section>
-
-  <section id="palettes" class="section section-alt">
-    <h2 class="section-title">Live <span class="gradient-text">Color Palettes</span></h2>
-    <p class="section-sub">Click any palette to preview Spectra's website &amp; Studio theme live:</p>
-    <div class="palette-row">
-      <button class="pal-btn active" onclick="setPreviewTheme('solar_obsidian', this)">🔥 Solar Obsidian</button>
-      <button class="pal-btn" onclick="setPreviewTheme('crimson_eclipse', this)">🌑 Crimson Eclipse</button>
-      <button class="pal-btn" onclick="setPreviewTheme('aurora_emerald', this)">🌌 Aurora Emerald</button>
-      <button class="pal-btn" onclick="setPreviewTheme('velvet_indigo', this)">🔮 Velvet Indigo</button>
-      <button class="pal-btn" onclick="setPreviewTheme('cyber_amber', this)">⚡ Cyber Amber</button>
-      <button class="pal-btn" onclick="setPreviewTheme('tokyo_night', this)">🌃 Tokyo Night</button>
-      <button class="pal-btn" onclick="setPreviewTheme('matrix_phosphor', this)">💚 Matrix Phosphor</button>
-    </div>
-  </section>
-
   <section id="install" class="section">
-    <h2 class="section-title">Download &amp; <span class="gradient-text">Install</span></h2>
-    <div class="install-grid">
-      <div class="install-card">
-        <div class="install-head">
-          <span>🪟 Windows PowerShell (Downloads full program from this website)</span>
-          <button class="copy-btn" onclick="copyCmd('winCmd')">Copy</button>
-        </div>
-        <pre class="code-block"><code id="winCmd">irm https://coolsteal79-sketch.github.io/spectra/install.ps1 | iex</code></pre>
-      </div>
-      <div class="install-card">
-        <div class="install-head">
-          <span>🐧 Linux / macOS (Downloads full program from this website)</span>
-          <button class="copy-btn" onclick="copyCmd('nixCmd')">Copy</button>
-        </div>
-        <pre class="code-block"><code id="nixCmd">curl -fsSL https://coolsteal79-sketch.github.io/spectra/install.sh | bash</code></pre>
-      </div>
-      <div class="install-card">
-        <div class="install-head">
-          <span>📥 Direct Website Downloads</span>
-        </div>
-        <div class="dl-row">
-          <a href="Spectra-Setup.cmd" class="btn btn-primary" download>Spectra-Setup.cmd (Windows)</a>
-          <a href="install.ps1" class="btn btn-outline" download>install.ps1</a>
-          <a href="install.sh" class="btn btn-outline" download>install.sh</a>
-          <a href="downloads/spectra-full.zip" class="btn btn-secondary" download>spectra-full.zip (Full App)</a>
-        </div>
+    <h2>Install</h2>
+    <div class="card">
+      <div class="card-head">Windows PowerShell</div>
+      <pre><code>irm https://coolsteal79-sketch.github.io/spectra/install.ps1 | iex</code></pre>
+    </div>
+    <div class="card">
+      <div class="card-head">Linux / macOS</div>
+      <pre><code>curl -fsSL https://coolsteal79-sketch.github.io/spectra/install.sh | bash</code></pre>
+    </div>
+    <div class="card">
+      <div class="card-head">Direct Files</div>
+      <div class="actions" style="justify-content:flex-start;margin-top:8px">
+        <a href="Spectra-Setup.cmd" class="btn btn-out" download>Spectra-Setup.cmd</a>
+        <a href="install.ps1" class="btn btn-out" download>install.ps1</a>
+        <a href="downloads/spectra-full.zip" class="btn btn-out" download>spectra-full.zip</a>
       </div>
     </div>
   </section>
 
   <footer class="footer">
-    <p>&copy; 2026 <strong>Spectra v3.0</strong> · Built by <a href="https://github.com/coolsteal79-sketch" target="_blank">coolsteal79-sketch</a></p>
+    Spectra v3.1 · <a href="https://github.com/coolsteal79-sketch/spectra">coolsteal79-sketch/spectra</a>
   </footer>
-
-  <script>
-    function copyCmd(id){
-      navigator.clipboard.writeText(document.getElementById(id).textContent);
-    }
-    function setPreviewTheme(name, btn){
-      document.documentElement.dataset.theme = name;
-      document.querySelectorAll('.pal-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-    }
-  </script>
 </body>
 </html>

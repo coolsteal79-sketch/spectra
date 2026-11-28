@@ -1,8 +1,4 @@
-export type LangCode =
-  | 'en' | 'ru' | 'uk' | 'es' | 'de'
-  | 'fr' | 'it' | 'pt' | 'pl' | 'zh'
-  | 'ja' | 'ko' | 'ar' | 'hi' | 'tr'
-  | 'nl' | 'cs' | 'vi' | 'id' | 'sv';
+export type LangCode = 'en' | 'ru' | 'uk' | 'es' | 'de' | 'fr' | 'zh' | 'ja' | 'ko' | 'ar';
 
 export type ProviderName =
   | 'openrouter'
@@ -13,10 +9,9 @@ export type ProviderName =
   | 'openai'
   | 'claude'
   | 'gemini'
-  | 'ollama'
   | 'custom';
 
-export type ExecMode = 'visibility' | 'turbo' | 'dry-run';
+export type ExecMode = 'visibility' | 'turbo';
 export type ShellType = 'powershell' | 'cmd' | 'bash';
 
 export type ThemeName =
@@ -24,18 +19,13 @@ export type ThemeName =
   | 'crimson_eclipse'
   | 'aurora_emerald'
   | 'velvet_indigo'
-  | 'cyber_amber'
   | 'nordic_frost'
   | 'tokyo_night'
   | 'monokai_pro'
-  | 'sakura_dark'
-  | 'matrix_phosphor';
+  | 'sakura_dark';
 
-export type ThinkingStyle = 'prism_hud' | 'neural_stream' | 'cyber_matrix' | 'minimal_zen';
-export type ResponseStyle = 'concise' | 'balanced' | 'detailed' | 'creative' | 'architect' | 'mentor';
-export type PromptStyle = 'prism' | 'minimal' | 'powerline' | 'cyber';
-export type ReasoningEffort = 'off' | 'low' | 'medium' | 'high';
-export type LogLevel = 'silent' | 'error' | 'warn' | 'info' | 'debug';
+export type ThinkingStyle = 'hud' | 'stream' | 'minimal';
+export type ResponseStyle = 'concise' | 'balanced' | 'detailed';
 
 export interface ProviderDef {
   name: string;
@@ -46,63 +36,62 @@ export interface ProviderDef {
 }
 
 export interface SpectraConfig {
-  // Core
   lang: LangCode;
   provider: ProviderName;
   apiKey: string;
+  apiKeyUpdatedAt?: string;
   model: string;
   customUrl: string;
   mode: ExecMode;
   shell: ShellType;
   workspace: string;
 
-  // Appearance & Style
   theme: ThemeName;
   thinkingStyle: ThinkingStyle;
-  promptStyle: PromptStyle;
-  fontSize: number;
   compactMode: boolean;
   showTimestamps: boolean;
-  showTokenMetrics: boolean;
   codeHighlighting: boolean;
-  animations: boolean;
   soundEffects: boolean;
-  showWelcome: boolean;
 
-  // AI & Model Tuning
   temperature: number;
-  topP: number;
   maxTokens: number;
   contextSize: number;
   responseStyle: ResponseStyle;
-  reasoningEffort: ReasoningEffort;
   showReasoning: boolean;
   streamOutput: boolean;
   customInstructions: string;
 
-  // Agent & Execution
   maxSteps: number;
-  autoExecuteLimit: number;
   timeoutSec: number;
   confirmDangerous: boolean;
   includeWorkspaceTree: boolean;
-  retries: number;
 
-  // Moderation & Guard
   guardEnabled: boolean;
   maxProfanityStrikes: number;
-  filterAiOutput: boolean;
+  filterOutput: boolean;
   customBlockedWords: string[];
   profanityStrikes: number;
   profanityBlocked: boolean;
 
-  // Memory & Network
   autoSaveChats: boolean;
   maxHistorySize: number;
-  autoClearOnExit: boolean;
-  proxyUrl: string;
-  logLevel: LogLevel;
-  experimentalFeatures: boolean;
+}
+
+export interface SpectraSession {
+  uid: string;
+  email: string;
+  idToken: string;
+  refreshToken: string;
+  expiresAt: number;
+  linked: boolean;
+  linkedAt: string;
+  blocked?: boolean;
+  blockReason?: string;
+  adminMessage?: string;
+  giftedApiKey?: string;
+  giftedProvider?: ProviderName;
+  giftedModel?: string;
+  apiKeyRevokedAt?: string;
 }
 
 export interface Attachment {
@@ -158,17 +147,17 @@ export interface ReasoningBlock {
   plan: PlanStep[];
 }
 
+export interface ApiUsage {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
 export interface ModelSwitchEvent {
   time: string;
   from: string;
   to: string;
   provider: ProviderName;
-}
-
-export interface ApiUsage {
-  promptTokens: number;
-  completionTokens: number;
-  totalTokens: number;
 }
 
 export interface ApiResponse {

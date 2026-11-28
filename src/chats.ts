@@ -1,14 +1,7 @@
-// ─── Spectra — Chat Session Persistence ───────────────────────────────────────
-import {
-  readFileSync,
-  writeFileSync,
-  readdirSync,
-  mkdirSync,
-  existsSync,
-  rmSync,
-} from 'node:fs';
+import { readdirSync, existsSync, rmSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getChatsDir } from './config.js';
+import { readEncryptedFile, writeEncryptedFile } from './vault.js';
 import type { ChatMessage, ChatSession, ProviderName } from './types.js';
 
 export function saveChat(
@@ -19,17 +12,16 @@ export function saveChat(
   maxHistorySize = 100
 ): void {
   const dir = getChatsDir();
-  mkdirSync(dir, { recursive: true });
   const nonSystem = messages.filter(m => m.role !== 'system').slice(-maxHistorySize);
   if (nonSystem.length === 0) return;
 
   const firstContent = nonSystem[0].content.replace(/[\r\n]+/g, ' ').trim();
-  const title = firstContent.length > 60 ? `${firstContent.slice(0, 60)}...` : (firstContent || 'Untitled Chat');
+  const title = firstContent.length > 60 ? `${firstContent.slice(0, 60)}...` : (firstContent || 'Untitled');
 
   const existing = loadChat(id);
   const session: ChatSession = {
     id,
-    title: existing?.title && existing.title !== 'Untitled Chat' ? existing.title : title,
+    title: existing?.title && existing.title !== 'Untitled' ? existing.title : title,
     created: existing?.created ?? new Date().toISOString(),
     updated: new Date().toISOString(),
     provider,
@@ -37,60 +29,78 @@ export function saveChat(
     messages: nonSystem,
   };
 
-  writeFileSync(join(dir, `${id}.json`), JSON.stringify(session, null, 2), 'utf-8');
+  writeEncryptedFile(join(dir, `${id}.sdat`), session);
 }
 
 export function loadChat(id: string): ChatSession | null {
   const safeId = id.replace(/[^a-zA-Z0-9_-]/g, '');
-  const filePath = join(getChatsDir(), `${safeId}.json`);
-  if (!existsSync(filePath)) return null;
-  try {
-    return JSON.parse(readFileSync(filePath, 'utf-8')) as ChatSession;
-  } catch {
-    return null;
+  const encPath = join(getChatsDir(), `${safeId}.sdat`);
+  const encRes = readEncryptedFile<ChatSession>(encPath);
+  if (encRes.ok && encRes.data) return encRes.data;
+
+  // Backward-compatible read of old JSON chat if present
+  const legacyPath = join(getChatsDir(), `${safeId}.json`);
+  if (existsSync(legacyPath)) {
+    try {
+      return JSON.parse(readFileSync(legacyPath, 'utf-8')) as ChatSession;
+    } catch {
+      return null;
+    }
   }
+  return null;
 }
 
 export function deleteChat(id: string): boolean {
   const safeId = id.replace(/[^a-zA-Z0-9_-]/g, '');
-  const filePath = join(getChatsDir(), `${safeId}.json`);
-  if (!existsSync(filePath)) return false;
-  rmSync(filePath, { force: true });
-  return true;
+  let deleted = false;
+  for (const ext of ['.sdat', '.json']) {
+    const filePath = join(getChatsDir(), `${safeId}${ext}`);
+    if (existsSync(filePath)) {
+      rmSync(filePath, { force: true });
+      deleted = true;
+    }
+  }
+  return deleted;
 }
 
 export function listChats(): ChatSession[] {
   const dir = getChatsDir();
   if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter(f => f.endsWith('.json'))
-    .map(f => {
-      try {
-        return JSON.parse(readFileSync(join(dir, f), 'utf-8')) as ChatSession;
-      } catch {
-        return null;
+  const byId = new Map<string, ChatSession>();
+  for (const f of readdirSync(dir)) {
+    if (f.endsWith('.sdat')) {
+      const id = f.slice(0, -5);
+      const s = loadChat(id);
+      if (s) byId.set(s.id, s);
+    } else if (f.endsWith('.json')) {
+      const id = f.slice(0, -5);
+      if (!byId.has(id)) {
+        const s = loadChat(id);
+        if (s) byId.set(s.id, s);
       }
-    })
-    .filter((s): s is ChatSession => s !== null)
-    .sort((a, b) => new Date(b.updated).getTime() - new Date(a.updated).getTime());
+    }
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) => new Date(b.updated).getTime() - new Date(a.updated).getTime()
+  );
 }
 
 export function chatToMarkdown(session: ChatSession): string {
   const lines: string[] = [
     `# ${session.title}`,
     '',
-    `- **Provider:** ${session.provider}`,
-    `- **Model:** ${session.model}`,
-    `- **Updated:** ${session.updated}`,
+    `- Provider: ${session.provider}`,
+    `- Model: ${session.model}`,
+    `- Updated: ${session.updated}`,
     '',
     '---',
     '',
   ];
   for (const m of session.messages) {
-    const label = m.role === 'user' ? 'User' : 'Spectra AI';
+    const label = m.role === 'user' ? 'User' : 'Spectra';
     lines.push(`## ${label}${m.timestamp ? ` (${m.timestamp})` : ''}`, '');
     if (m.thinking) {
-      lines.push('<details><summary>Thinking</summary>', '', m.thinking, '', '</details>', '');
+      lines.push('<details><summary>Log</summary>', '', m.thinking, '', '</details>', '');
     }
     lines.push(m.content, '', '---', '');
   }

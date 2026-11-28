@@ -1,0 +1,20 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Spectra",
+        "supportEmail": "sonagemini8@gmail.com",
+        "authorizedRedirectUris": [
+          "https://spectra-id-79a4.firebaseapp.com/__/auth/handler",
+          "https://coolsteal79-sketch.github.io/spectra/auth.html",
+          "http://localhost:5179"
+        ]
+      }
+    }
+  }
+}

@@ -1,4 +1,3 @@
-// ─── Spectra — LLM API Caller (Real-Time Reasoning + Content Streaming) ──────
 import { PROVIDERS } from './config.js';
 import { ThinkingStreamSplitter } from './planner.js';
 import { filterAssistantOutput } from './guard.js';
@@ -25,7 +24,11 @@ function getEndpoint(cfg: SpectraConfig): string {
   return PROVIDERS[cfg.provider].url;
 }
 
-/** Trim older conversation turns to stay within configured contextSize budget */
+function isOpenAIReasoningModel(model: string): boolean {
+  const m = model.toLowerCase();
+  return /^o[134](-|$)/.test(m) || /\/o[134](-|$)/.test(m);
+}
+
 function trimMessagesToBudget(messages: ChatMessage[], contextSize: number): ChatMessage[] {
   if (messages.length <= 2) return messages;
   const sys = messages[0]?.role === 'system' ? [messages[0]] : [];
@@ -43,6 +46,16 @@ function trimMessagesToBudget(messages: ChatMessage[], contextSize: number): Cha
   return [...sys, ...kept];
 }
 
+function extractTextFromContent(val: unknown): string {
+  if (typeof val === 'string') return val;
+  if (Array.isArray(val)) {
+    return val
+      .map(part => (typeof part === 'string' ? part : typeof part?.text === 'string' ? part.text : ''))
+      .join('');
+  }
+  return '';
+}
+
 function buildRequest(cfg: SpectraConfig, messages: ChatMessage[]) {
   const url = getEndpoint(cfg);
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -52,37 +65,48 @@ function buildRequest(cfg: SpectraConfig, messages: ChatMessage[]) {
     const systemMsg = trimmed.find(m => m.role === 'system')?.content ?? '';
     const chatMsgs = trimmed
       .filter(m => m.role !== 'system')
-      .map(m => ({ role: m.role, content: m.content }));
+      .map(m => {
+        if (m.attachments && m.attachments.length > 0) {
+          const blocks: Array<Record<string, unknown>> = [{ type: 'text', text: m.content }];
+          for (const att of m.attachments) {
+            if (att.type === 'image' && att.dataBase64 && att.mimeType) {
+              blocks.push({
+                type: 'image',
+                source: { type: 'base64', media_type: att.mimeType, data: att.dataBase64 },
+              });
+            } else if (att.textContent) {
+              blocks.push({ type: 'text', text: att.textContent });
+            }
+          }
+          return { role: m.role, content: blocks };
+        }
+        return { role: m.role, content: m.content };
+      });
     headers['x-api-key'] = cfg.apiKey;
     headers['anthropic-version'] = '2023-06-01';
-    const bodyObj: Record<string, unknown> = {
-      model: cfg.model,
-      max_tokens: cfg.maxTokens || 4096,
-      temperature: cfg.temperature ?? 0.7,
-      system: systemMsg,
-      messages: chatMsgs,
-      stream: cfg.streamOutput,
+    return {
+      url,
+      headers,
+      body: JSON.stringify({
+        model: cfg.model,
+        max_tokens: cfg.maxTokens || 4096,
+        temperature: cfg.temperature ?? 0.7,
+        system: systemMsg,
+        messages: chatMsgs,
+        stream: cfg.streamOutput,
+      }),
     };
-    if (cfg.reasoningEffort !== 'off') {
-      const budget = cfg.reasoningEffort === 'high' ? 4096 : cfg.reasoningEffort === 'medium' ? 2048 : 1024;
-      if ((cfg.maxTokens || 4096) > budget) {
-        bodyObj.thinking = { type: 'enabled', budget_tokens: budget };
-      }
-    }
-    return { url, headers, body: JSON.stringify(bodyObj) };
   }
 
   if (cfg.apiKey) headers['Authorization'] = `Bearer ${cfg.apiKey}`;
   if (cfg.provider === 'openrouter') {
     headers['HTTP-Referer'] = 'https://coolsteal79-sketch.github.io/spectra';
-    headers['X-Title'] = 'Spectra AI';
+    headers['X-Title'] = 'Spectra';
   }
 
+  const reasoning = isOpenAIReasoningModel(cfg.model);
   const payload: Record<string, unknown> = {
     model: cfg.model,
-    temperature: cfg.temperature ?? 0.7,
-    top_p: cfg.topP ?? 0.95,
-    max_tokens: cfg.maxTokens || 4096,
     stream: cfg.streamOutput,
     messages: trimmed.map(m => {
       if (m.attachments && m.attachments.length > 0) {
@@ -103,6 +127,13 @@ function buildRequest(cfg: SpectraConfig, messages: ChatMessage[]) {
     }),
   };
 
+  if (reasoning) {
+    payload.max_completion_tokens = cfg.maxTokens || 4096;
+  } else {
+    payload.temperature = cfg.temperature ?? 0.7;
+    payload.max_tokens = cfg.maxTokens || 4096;
+  }
+
   if (cfg.streamOutput && cfg.provider === 'openai') {
     payload.stream_options = { include_usage: true };
   }
@@ -119,7 +150,7 @@ interface ParsedSSE {
 }
 
 function parseSSEChunk(chunk: string, provider: SpectraConfig['provider']): ParsedSSE {
-  const lines = chunk.split('\n').filter(l => l.startsWith('data: '));
+  const lines = chunk.split('\n').filter(l => l.startsWith('data:'));
   let content = '';
   let thinking = '';
   let model: string | undefined;
@@ -127,7 +158,8 @@ function parseSSEChunk(chunk: string, provider: SpectraConfig['provider']): Pars
   let done = false;
 
   for (const line of lines) {
-    const data = line.slice(6).trim();
+    const data = line.slice(5).trim();
+    if (!data) continue;
     if (data === '[DONE]') {
       done = true;
       continue;
@@ -136,11 +168,8 @@ function parseSSEChunk(chunk: string, provider: SpectraConfig['provider']): Pars
       const parsed = JSON.parse(data);
       if (provider === 'claude') {
         if (parsed.type === 'content_block_delta') {
-          if (parsed.delta?.type === 'thinking_delta') {
-            thinking += parsed.delta?.thinking ?? '';
-          } else {
-            content += parsed.delta?.text ?? '';
-          }
+          if (parsed.delta?.type === 'thinking_delta') thinking += parsed.delta?.thinking ?? '';
+          else content += parsed.delta?.text ?? '';
         }
         if (parsed.type === 'message_start') model = parsed.message?.model;
         if (parsed.type === 'message_delta' && parsed.usage) {
@@ -155,7 +184,7 @@ function parseSSEChunk(chunk: string, provider: SpectraConfig['provider']): Pars
         const delta = parsed.choices?.[0]?.delta;
         if (delta?.reasoning_content) thinking += delta.reasoning_content;
         if (delta?.reasoning) thinking += delta.reasoning;
-        if (delta?.content) content += delta.content;
+        if (delta?.content) content += extractTextFromContent(delta.content);
         if (parsed.model) model = parsed.model;
         if (parsed.usage) {
           usage = {
@@ -167,7 +196,7 @@ function parseSSEChunk(chunk: string, provider: SpectraConfig['provider']): Pars
         if (parsed.choices?.[0]?.finish_reason) done = true;
       }
     } catch {
-      /* ignore partial or malformed SSE line */
+      /* skip partial SSE line */
     }
   }
 
@@ -188,22 +217,22 @@ function checkModelSwitch(responseModel: string | undefined, cfg: SpectraConfig,
   lastModel = responseModel;
 }
 
-export async function testProviderConnection(cfg: SpectraConfig): Promise<{ ok: boolean; latencyMs: number; message: string }> {
+export async function testProviderConnection(
+  cfg: SpectraConfig
+): Promise<{ ok: boolean; latencyMs: number; message: string }> {
   const start = Date.now();
   if (PROVIDERS[cfg.provider].requiresKey && !cfg.apiKey) {
     return { ok: false, latencyMs: 0, message: t('missing_api_key') };
   }
   const resp = await callApi(
-    { ...cfg, streamOutput: false, maxTokens: 32, retries: 0 },
+    { ...cfg, streamOutput: false, maxTokens: 32 },
     [{ role: 'user', content: 'Reply with: OK' }],
     {},
     undefined,
     true
   );
   const latencyMs = Date.now() - start;
-  if (resp.error) {
-    return { ok: false, latencyMs, message: resp.content };
-  }
+  if (resp.error) return { ok: false, latencyMs, message: resp.content };
   return { ok: true, latencyMs, message: `${cfg.model} (${latencyMs}ms)` };
 }
 
@@ -225,7 +254,7 @@ export async function callApi(
   }
 
   const req = buildRequest(cfg, messages);
-  const maxAttempts = Math.max(1, (cfg.retries ?? 2) + 1);
+  const maxAttempts = 2;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
@@ -251,11 +280,11 @@ export async function callApi(
       if (!resp.ok) {
         const errorBody = await resp.text();
         if ((resp.status === 429 || resp.status >= 500) && attempt < maxAttempts) {
-          await new Promise(r => setTimeout(r, attempt * 1200));
+          await new Promise(r => setTimeout(r, 1200));
           continue;
         }
         return {
-          content: t('api_error', `${resp.status} ${resp.statusText}: ${errorBody.slice(0, 500)}`),
+          content: t('api_error', `${resp.status} ${resp.statusText}: ${errorBody.slice(0, 400)}`),
           elapsedMs: Date.now() - start,
           error: true,
         };
@@ -268,18 +297,19 @@ export async function callApi(
       let usage: ApiUsage | undefined;
 
       const emitThinking = (chunk: string) => {
-        const safe = cfg.filterAiOutput ? filterAssistantOutput(chunk) : chunk;
+        const safe = cfg.filterOutput ? filterAssistantOutput(chunk) : chunk;
         fullThinking += safe;
         callbacks.onThinking?.(safe);
       };
 
       const emitContent = (chunk: string) => {
-        const safe = cfg.filterAiOutput ? filterAssistantOutput(chunk) : chunk;
+        const safe = cfg.filterOutput ? filterAssistantOutput(chunk) : chunk;
         fullContent += safe;
         callbacks.onContent?.(safe);
       };
 
-      if (cfg.streamOutput && resp.body) {
+      const ctype = resp.headers.get('content-type') || '';
+      if (cfg.streamOutput && resp.body && !ctype.includes('application/json')) {
         const decoder = new TextDecoder();
         const reader = resp.body.getReader();
         let buffer = '';
@@ -323,7 +353,7 @@ export async function callApi(
         } else {
           const msg = json.choices?.[0]?.message;
           rawThinking = msg?.reasoning_content ?? msg?.reasoning ?? '';
-          rawContent = msg?.content ?? '';
+          rawContent = extractTextFromContent(msg?.content);
           responseModel = json.model;
           if (json.usage) {
             usage = {
@@ -336,6 +366,14 @@ export async function callApi(
         if (rawThinking) emitThinking(rawThinking);
         splitter.push(rawContent, emitThinking, emitContent);
         splitter.flush(emitThinking, emitContent);
+      }
+
+      if (!fullContent && !fullThinking) {
+        return {
+          content: t('api_error', 'Empty response from endpoint.'),
+          elapsedMs: Date.now() - start,
+          error: true,
+        };
       }
 
       checkModelSwitch(responseModel, cfg, silentLog);
@@ -354,14 +392,10 @@ export async function callApi(
     } catch (err: unknown) {
       const error = err as Error;
       if (signal?.aborted) {
-        return {
-          content: '[Request cancelled by user]',
-          elapsedMs: Date.now() - start,
-          error: true,
-        };
+        return { content: '[Cancelled]', elapsedMs: Date.now() - start, error: true };
       }
       if (attempt < maxAttempts) {
-        await new Promise(r => setTimeout(r, attempt * 1000));
+        await new Promise(r => setTimeout(r, 900));
         continue;
       }
       return {
@@ -372,5 +406,5 @@ export async function callApi(
     }
   }
 
-  return { content: t('api_error', 'Unknown error'), elapsedMs: Date.now() - start, error: true };
+  return { content: t('api_error', 'Request failed'), elapsedMs: Date.now() - start, error: true };
 }

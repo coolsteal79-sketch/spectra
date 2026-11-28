@@ -1,4 +1,3 @@
-// ─── Spectra — Command Executor (PowerShell, CMD, Bash + Live Streaming) ───────
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { th, c } from './ui.js';
@@ -23,9 +22,8 @@ export function stopExecution() {
     if (currentProcess && !currentProcess.killed) {
         currentProcess.kill('SIGTERM');
         setTimeout(() => {
-            if (currentProcess && !currentProcess.killed) {
+            if (currentProcess && !currentProcess.killed)
                 currentProcess.kill('SIGKILL');
-            }
         }, 1500);
         return true;
     }
@@ -114,13 +112,7 @@ export function runCommand(command, shell, workspace, opts = {}) {
         };
         child.on('close', (code) => {
             cleanup();
-            resolve({
-                stdout,
-                stderr,
-                exitCode: code ?? 1,
-                killed,
-                durationMs: Date.now() - startTime,
-            });
+            resolve({ stdout, stderr, exitCode: code ?? 1, killed, durationMs: Date.now() - startTime });
         });
         child.on('error', (err) => {
             cleanup();

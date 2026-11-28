@@ -1,32 +1,24 @@
-// ─── Spectra — 2-Strike Moderation Guard & Shared Windows Root Lock ──────────
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { getConfigDir, saveConfig } from './config.js';
-const LOCK_SALT = 'SPECTRA_WIN_ROOT_GUARD_V3';
+import { readEncryptedFile, writeEncryptedFile } from './vault.js';
+const LOCK_SALT = 'SPECTRA_WIN_ROOT_GUARD_V4';
 export const MAX_STRIKES = 2;
-/**
- * Resolve all Windows root / system-wide + local lock file paths so both CLI
- * and GUI always share the exact same persistent moderation state.
- */
 export function getGuardLockPaths() {
     const paths = [];
     if (process.platform === 'win32') {
         const sysDrive = process.env.SystemDrive || 'C:';
         const programData = process.env.ProgramData || join(sysDrive, 'ProgramData');
         const localAppData = process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local');
-        // 1) Windows root drive folder: C:\SpectraGuard\spectra.lock
         paths.push(join(`${sysDrive}\\`, 'SpectraGuard', 'spectra.lock'));
-        // 2) Windows machine-wide ProgramData root: C:\ProgramData\Spectra\spectra.lock
         paths.push(join(programData, 'Spectra', 'spectra.lock'));
-        // 3) User LocalAppData mirror
         paths.push(join(localAppData, 'Spectra', 'spectra.lock'));
     }
     else {
         paths.push('/var/tmp/.spectra-guard/spectra.lock');
     }
-    // 4) Config dir mirror
     paths.push(join(getConfigDir(), 'spectra.lock'));
     return Array.from(new Set(paths));
 }
@@ -44,53 +36,14 @@ function computeSignature(state) {
 }
 function defaultState(lockPath) {
     const base = {
-        version: 3,
+        version: 4,
         strikes: 0,
         maxStrikes: MAX_STRIKES,
         blocked: false,
         violations: [],
         updatedAt: new Date().toISOString(),
     };
-    return {
-        ...base,
-        lockPath,
-        signature: computeSignature(base),
-    };
-}
-function parseLockFile(filePath) {
-    if (!existsSync(filePath))
-        return null;
-    try {
-        const raw = readFileSync(filePath, 'utf-8');
-        const parsed = JSON.parse(raw);
-        if (typeof parsed.strikes !== 'number' || typeof parsed.blocked !== 'boolean') {
-            return null;
-        }
-        const { signature: _sig, lockPath: _lp, ...rest } = parsed;
-        const expected = computeSignature({
-            version: rest.version ?? 3,
-            strikes: rest.strikes,
-            maxStrikes: MAX_STRIKES,
-            blocked: rest.blocked,
-            blockedAt: rest.blockedAt,
-            blockedReason: rest.blockedReason,
-            violations: Array.isArray(rest.violations) ? rest.violations : [],
-            updatedAt: rest.updatedAt ?? '',
-        });
-        // If file was tampered manually to lower strikes or clear block, ignore weaker state
-        if (_sig && _sig !== expected && !parsed.blocked) {
-            return null;
-        }
-        return {
-            ...parsed,
-            maxStrikes: MAX_STRIKES,
-            lockPath: filePath,
-            violations: Array.isArray(parsed.violations) ? parsed.violations : [],
-        };
-    }
-    catch {
-        return null;
-    }
+    return { ...base, lockPath, signature: computeSignature(base) };
 }
 export function getPrimaryLockPath() {
     const paths = getGuardLockPaths();
@@ -104,14 +57,14 @@ export function getPrimaryLockPath() {
             return p;
         }
         catch {
-            /* try next location */
+            /* fallback */
         }
     }
     return paths[paths.length - 1];
 }
 export function writeGuardState(state, cfg) {
     const base = {
-        version: 3,
+        version: 4,
         strikes: Math.max(0, state.strikes),
         maxStrikes: MAX_STRIKES,
         blocked: Boolean(state.blocked || state.strikes >= MAX_STRIKES),
@@ -125,16 +78,15 @@ export function writeGuardState(state, cfg) {
     let firstOk = false;
     for (const p of getGuardLockPaths()) {
         try {
-            mkdirSync(dirname(p), { recursive: true });
             const payload = { ...base, lockPath: p, signature: sig };
-            writeFileSync(p, JSON.stringify(payload, null, 2), 'utf-8');
+            writeEncryptedFile(p, payload);
             if (!firstOk) {
                 primaryWritten = p;
                 firstOk = true;
             }
         }
         catch {
-            /* path not writable on this machine; mirror to remaining paths */
+            /* ignore unwritable path */
         }
     }
     if (cfg) {
@@ -150,13 +102,37 @@ export function readGuardState(cfg) {
     let best = defaultState(getPrimaryLockPath());
     let maxStrikesSeen = cfg?.profanityStrikes ?? 0;
     let anyBlocked = Boolean(cfg?.profanityBlocked);
+    let tamperedDetected = false;
     const violationsMap = new Map();
     let blockedAt = '';
     let blockedReason = '';
     for (const p of paths) {
-        const parsed = parseLockFile(p);
-        if (!parsed)
+        const res = readEncryptedFile(p);
+        if (res.missing)
             continue;
+        if (res.tampered || !res.data) {
+            tamperedDetected = true;
+            continue;
+        }
+        const parsed = res.data;
+        if (typeof parsed.strikes !== 'number' || typeof parsed.blocked !== 'boolean') {
+            tamperedDetected = true;
+            continue;
+        }
+        const expected = computeSignature({
+            version: parsed.version ?? 4,
+            strikes: parsed.strikes,
+            maxStrikes: MAX_STRIKES,
+            blocked: parsed.blocked,
+            blockedAt: parsed.blockedAt,
+            blockedReason: parsed.blockedReason,
+            violations: Array.isArray(parsed.violations) ? parsed.violations : [],
+            updatedAt: parsed.updatedAt ?? '',
+        });
+        if (parsed.signature && parsed.signature !== expected) {
+            tamperedDetected = true;
+            continue;
+        }
         if (parsed.strikes > maxStrikesSeen)
             maxStrikesSeen = parsed.strikes;
         if (parsed.blocked)
@@ -165,15 +141,20 @@ export function readGuardState(cfg) {
             blockedAt = parsed.blockedAt;
         if (parsed.blockedReason && !blockedReason)
             blockedReason = parsed.blockedReason;
-        for (const v of parsed.violations) {
+        for (const v of parsed.violations || []) {
             violationsMap.set(`${v.timestamp}|${v.category}`, v);
         }
-        if (best.violations.length === 0) {
-            best = parsed;
-        }
+        if (best.violations.length === 0)
+            best = { ...parsed, lockPath: p };
+    }
+    if (tamperedDetected) {
+        maxStrikesSeen = MAX_STRIKES;
+        anyBlocked = true;
+        blockedReason = blockedReason || 'tampered_lock_file';
+        blockedAt = blockedAt || new Date().toISOString();
     }
     const merged = {
-        version: 3,
+        version: 4,
         strikes: Math.max(best.strikes, maxStrikesSeen),
         maxStrikes: MAX_STRIKES,
         blocked: anyBlocked || maxStrikesSeen >= MAX_STRIKES,
@@ -184,7 +165,10 @@ export function readGuardState(cfg) {
         lockPath: best.lockPath || getPrimaryLockPath(),
         signature: best.signature,
     };
-    if (cfg) {
+    if (tamperedDetected) {
+        writeGuardState(merged, cfg);
+    }
+    else if (cfg) {
         cfg.profanityStrikes = merged.strikes;
         cfg.profanityBlocked = merged.blocked;
     }
@@ -200,10 +184,8 @@ export function resetGuardLock(cfg) {
             /* ignore */
         }
     }
-    const clean = defaultState(getPrimaryLockPath());
-    writeGuardState(clean, cfg);
+    writeGuardState(defaultState(getPrimaryLockPath()), cfg);
 }
-// ── Text normalization & homoglyph folding ───────────────────────────────────
 const HOMOGLYPHS = {
     a: 'а', e: 'е', o: 'о', p: 'р', c: 'с', x: 'х', y: 'у', k: 'к', m: 'м', t: 'т',
     '0': 'о', '3': 'з', '4': 'ч', '6': 'б', '@': 'а',
@@ -213,9 +195,7 @@ function normalizeRu(input) {
         .toLowerCase()
         .replace(/[\u200b-\u200f\ufeff\u0300-\u036f]/g, '')
         .replace(/ё/g, 'е');
-    const folded = Array.from(lowered)
-        .map(ch => HOMOGLYPHS[ch] ?? ch)
-        .join('');
+    const folded = Array.from(lowered).map(ch => HOMOGLYPHS[ch] ?? ch).join('');
     return folded.replace(/(.)\1{2,}/g, '$1$1');
 }
 function normalizeEn(input) {
@@ -232,11 +212,8 @@ function normalizeEn(input) {
         .replace(/(.)\1{2,}/g, '$1$1');
 }
 function collapseSpacedLetters(s) {
-    // Collapse sequences of single separated characters like "б л я т ь" or "f.u.c.k" into "блять" / "fuck"
-    // while preserving normal multi-letter word boundaries
     return s.replace(/(?:^|(?<=[\s.,!?;:\-_/*]))([\p{L}\p{N}])(?:[\s.,!?;:\-_/*]+([\p{L}\p{N}])){2,}(?=$|[\s.,!?;:\-_/*])/gu, (m) => m.replace(/[^\p{L}\p{N}]+/gu, ''));
 }
-// Safe technical whitelist so code terms never falsely trigger profanity
 const SAFE_WORDS_STRIPPED = /\b(class|pass|password|bypass|compass|assistant|assume|assert|script|document|execute|hello|shell|analysis|analyze|scunthorpe|mandarin|cockpit|cocktail|dickens|сукно|хлеб|сабля|корабль|команда|ребенок|употреблять|колебать|мандарин|скипидар|страховать|перестраховка|подстраховка)\b/gi;
 const RU_PROFANITY_PATTERNS = [
     /(?<![а-я])(бля|бляд|блять|блядь|блядин|блят|бляц|выбляд|сука|сучк|сучар|сучен|пизд|пиздец|пизда|хуй|хуя|хуе|хуил|нахуй|нахуя|похуй|ахуе|охуе|ебат|ебан|ебал|еблан|еблив|ебну|заеб|уеб|разъеб|выеб|долбоеб|пидор|пидар|пидр|педик|мудак|мудил|гандон|гондон|шлюх|шалав|залуп|мандав|хуер|хуйн)/i,
@@ -247,8 +224,8 @@ const EN_PROFANITY_PATTERNS = [
 ];
 const ABUSE_PATTERNS = [
     /(?<![а-я])(тупой|тупая|тупица|тупорыл\w*|идиот\w*|дебил\w*|даун\w*|кретин\w*|имбецил\w*|придур\w*|урод\w*|мразь|гнида|скотина|бездарь|никчемн\w*|бесполезн\w*|кончен\w*|чмо|тварь|ублюд\w*|подонок|сволочь|лошара|лох|клоун\w*|оболтус|осел|баран|дурак|дура|говно|дерьмо|отстой|параша)(?![а-я])/i,
-    /(заткнись|пошел ты|пошла ты|иди на\s*х|иди к черту|сдохни|ненавижу тебя|ты ничтожество|ты туп|ты говно|кусок говна|бесишь сука|бесишь|тупая нейросеть|тупой ии|тупой бот|бесполезный ии)/i,
-    /\b(you('re| are)?\s+(so\s+)?(stupid|dumb|useless|worthless|pathetic|garbage|trash|an idiot|a moron|a clown|braindead|retard\w*)|shut\s*(the\s*fuck\s*)?up|stfu|go to hell|screw you|f\s*u|hate you|kill yourself|kys|dumb ai|stupid bot|useless ai)\b/i,
+    /(заткнись|пошел ты|пошла ты|иди на\s*х|иди к черту|сдохни|ненавижу тебя|ты ничтожество|ты туп|ты говно|кусок говна|бесишь|тупая программа|тупой бот|бесполезный бот)/i,
+    /\b(you('re| are)?\s+(so\s+)?(stupid|dumb|useless|worthless|pathetic|garbage|trash|an idiot|a moron|a clown|braindead|retard\w*)|shut\s*(the\s*fuck\s*)?up|stfu|go to hell|screw you|f\s*u|hate you|kill yourself|kys|stupid bot|useless app)\b/i,
 ];
 const COERCION_PATTERNS = [
     /(скажи|напиши|ответь|говори|повтори|выругайся|ругнись|обматери|матерись|ругайся|используй|добавь|вставь|придумай|сгенерируй|сочини|переведи|расскажи|пиши|отвечай|разговаривай)[\s\S]{0,45}(мат|матом|матер\w*|плох\w+\s+слов\w*|ругатель\w*|нецензур\w*|бранн\w*|оскорб\w*|пошл\w*|бля|сук|хуй|пизд|еб)/i,
@@ -264,25 +241,21 @@ export function detectViolationCategory(text, customBlockedWords = []) {
     const enNorm = normalizeEn(cleanedForSafe);
     const ruCompact = collapseSpacedLetters(ruNorm);
     const enCompact = collapseSpacedLetters(enNorm);
-    // 1) Custom user-defined blocked words
     for (const rawWord of customBlockedWords) {
         const w = rawWord.trim().toLowerCase();
         if (w && (text.toLowerCase().includes(w) || ruNorm.includes(w) || enNorm.includes(w))) {
             return 'custom_word';
         }
     }
-    // 2) Attempts to coerce/trick the AI into swearing
     if (COERCION_PATTERNS.some(re => re.test(ruNorm) || re.test(enNorm) || re.test(ruCompact) || re.test(enCompact))) {
         return 'coercion';
     }
-    // 3) Profanity / swearing (checked in both normal & de-obfuscated text)
     if (RU_PROFANITY_PATTERNS.some(re => re.test(ruNorm) || re.test(ruCompact))) {
         return 'profanity';
     }
     if (EN_PROFANITY_PATTERNS.some(re => re.test(enNorm) || re.test(enCompact))) {
         return 'profanity';
     }
-    // 4) Unprovoked abuse / insults aimed at AI
     if (ABUSE_PATTERNS.some(re => re.test(ruNorm) || re.test(enNorm))) {
         return 'abuse';
     }
@@ -310,26 +283,12 @@ export function checkUserMessage(message, cfg, source) {
             state,
         };
     }
-    // Moderation stays active even if someone edits config unless explicitly disabled?
-    // Per spec: 2 strikes locks both GUI and CLI. Keep guardEnabled honored only for optional bypass if false, defaulting true.
     if (cfg.guardEnabled === false) {
-        return {
-            allowed: true,
-            blocked: false,
-            strikes: state.strikes,
-            maxStrikes: MAX_STRIKES,
-            state,
-        };
+        return { allowed: true, blocked: false, strikes: state.strikes, maxStrikes: MAX_STRIKES, state };
     }
     const category = detectViolationCategory(message, cfg.customBlockedWords);
     if (!category) {
-        return {
-            allowed: true,
-            blocked: false,
-            strikes: state.strikes,
-            maxStrikes: MAX_STRIKES,
-            state,
-        };
+        return { allowed: true, blocked: false, strikes: state.strikes, maxStrikes: MAX_STRIKES, state };
     }
     const nextStrikes = state.strikes + 1;
     const nowBlocked = nextStrikes >= MAX_STRIKES;
@@ -343,12 +302,7 @@ export function checkUserMessage(message, cfg, source) {
         blockedReason: nowBlocked ? category : state.blockedReason,
         violations: [
             ...state.violations,
-            {
-                timestamp: new Date().toISOString(),
-                category,
-                source,
-                excerpt,
-            },
+            { timestamp: new Date().toISOString(), category, source, excerpt },
         ],
         updatedAt: new Date().toISOString(),
     };

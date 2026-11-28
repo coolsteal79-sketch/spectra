@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Связать Spectra ID с Spectra CLI</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="auth-wrap">
+    <section class="auth-card">
+      <div class="auth-head">
+        <svg width="40" height="40" viewBox="0 0 64 64" fill="none">
+          <defs><linearGradient id="sg" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#ff6b35"/><stop offset="100%" stop-color="#fbbf24"/></linearGradient></defs>
+          <rect x="4" y="4" width="56" height="56" rx="16" fill="#181524" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
+          <path d="M44 18H24L18 25L24 32H40L46 39L40 46H20" stroke="url(#sg)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <h1>Связать Spectra ID с Spectra CLI?</h1>
+          <p>Подтвердите активацию приложения</p>
+        </div>
+      </div>
+
+      <div class="user-badge" id="userBadge">
+        <div class="avatar" id="userAva">S</div>
+        <div style="min-width:0">
+          <div id="userEmail" style="font-weight:600;word-break:break-word">Проверка аккаунта...</div>
+          <div id="userUid" class="uid-text"></div>
+        </div>
+      </div>
+
+      <div id="statusBox" class="status" role="alert"></div>
+
+      <div class="actions" id="btnGroup" style="justify-content:stretch">
+        <button class="btn btn-pri" id="btnYes" type="button" style="flex:1">Да, активировать</button>
+        <button class="btn btn-danger" id="btnNo" type="button" style="flex:1">Нет</button>
+      </div>
+
+      <button class="btn btn-out" id="btnSwitch" type="button">Сменить аккаунт</button>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+    import { getAuth, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+    import { getFirestore, doc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+    import { firebaseConfig } from './firebase-config.js';
+
+    const params = new URLSearchParams(location.search);
+    const port = params.get('port') || '';
+    const nonce = params.get('nonce') || '';
+    const statusBox = document.getElementById('statusBox');
+
+    function showStatus(msg, err = false) {
+      statusBox.textContent = msg;
+      statusBox.className = 'status show ' + (err ? 'err' : 'ok');
+    }
+
+    if (!firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith('__')) {
+      showStatus('Firebase проект ещё не подключён в firebase-config.js.', true);
+      document.getElementById('btnGroup').style.display = 'none';
+    } else {
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+      let currentUser = null;
+
+      onAuthStateChanged(auth, (user) => {
+        if (!user) {
+          location.href = 'auth.html' + location.search;
+          return;
+        }
+        currentUser = user;
+        const email = user.email || user.uid;
+        document.getElementById('userEmail').textContent = email;
+        document.getElementById('userUid').textContent = 'Spectra ID: ' + user.uid;
+        document.getElementById('userAva').textContent = email[0].toUpperCase();
+      });
+
+      async function notifyCli(payload) {
+        if (!port) return;
+        await fetch(`http://127.0.0.1:${port}/callback`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      }
+
+      document.getElementById('btnYes').onclick = async () => {
+        if (!currentUser) return;
+        const btnYes = document.getElementById('btnYes');
+        btnYes.disabled = true;
+        try {
+          await setDoc(doc(db, 'users', currentUser.uid), {
+            uid: currentUser.uid,
+            email: currentUser.email || '',
+            linkedCli: true,
+            linkedAt: new Date().toISOString(),
+            updatedAt: serverTimestamp(),
+          }, { merge: true });
+
+          const idToken = await currentUser.getIdToken(true);
+          const refreshToken = currentUser.refreshToken || '';
+          if (port) {
+            await notifyCli({
+              approved: true,
+              nonce,
+              uid: currentUser.uid,
+              email: currentUser.email || '',
+              idToken,
+              refreshToken,
+            });
+          }
+
+          document.getElementById('btnGroup').style.display = 'none';
+          showStatus(port
+            ? 'Spectra активирована! Вернитесь в терминал или Spectra Studio.'
+            : 'Spectra ID активирован! Можно запускать Spectra на вашем компьютере.');
+        } catch (e) {
+          btnYes.disabled = false;
+          showStatus('Ошибка активации: ' + (e?.message || e), true);
+        }
+      };
+
+      document.getElementById('btnNo').onclick = async () => {
+        try {
+          await notifyCli({ approved: false, nonce });
+        } catch {}
+        document.getElementById('btnGroup').style.display = 'none';
+        showStatus('Отказано. Spectra CLI не активирована — в консоли ничего не запущено.', true);
+      };
+
+      document.getElementById('btnSwitch').onclick = async () => {
+        await signOut(auth);
+        location.href = 'auth.html' + location.search;
+      };
+    }
+  </script>
+</body>
+</html>
