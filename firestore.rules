@@ -29,12 +29,14 @@ rules_version = '2';
 //   - apiKeyRevokedAt: string (optional, 0..64 chars, ISO timestamp when gifted key was revoked)
 //
 // Access Summary:
+//   - All authenticated access strictly requires a verified email
+//     ('email_verified' in request.auth.token && request.auth.token.email_verified == true).
 //   - users/{userId}:
-//       get: owner (request.auth.uid == userId) or verified admin
+//       get: verified owner (request.auth.uid == userId) or verified admin
 //       list: verified admin only (prevents PII/API key enumeration)
-//       create: owner (core fields only, no admin fields, server timestamp & token email match) or verified admin
-//       update: owner (only when not blocked; core fields only via merge, admin fields & uid immutable,
-//                      server timestamp & token email match) or verified admin (uid immutable)
+//       create: verified owner (core fields only, no admin fields, server timestamp & token email match) or verified admin
+//       update: verified owner (only when not blocked; core fields only via merge, admin fields & uid immutable,
+//                               server timestamp & token email match) or verified admin (uid immutable)
 //       delete: verified admin only
 //   - All other collections/subcollections: denied by default.
 //
@@ -47,9 +49,11 @@ service cloud.firestore {
     // Helper Functions
     // ===============================================================
 
-    // Check if the user is authenticated
+    // Check if the user is authenticated with a verified email
     function isAuthenticated() {
-      return request.auth != null;
+      return request.auth != null &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email_verified == true;
     }
 
     // Check if user owns the resource by document ID
@@ -66,11 +70,9 @@ service cloud.firestore {
 
     // Check if caller is the bootstrapped verified admin
     function isAdmin() {
-      return request.auth != null &&
+      return isAuthenticated() &&
              'email' in request.auth.token &&
-             'email_verified' in request.auth.token &&
-             request.auth.token.email == 'sonagemini8@gmail.com' &&
-             request.auth.token.email_verified == true;
+             request.auth.token.email == 'sonagemini8@gmail.com';
     }
 
     // Verify UID hasn't been tampered with on create

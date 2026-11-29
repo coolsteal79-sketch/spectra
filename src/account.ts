@@ -99,7 +99,8 @@ export async function refreshIdToken(session: SpectraSession): Promise<SpectraSe
 }
 
 async function verifyAuthTokenWithServer(session: SpectraSession): Promise<boolean> {
-  if (!isFirebaseConfigured() || !session.idToken) return true;
+  if (!isFirebaseConfigured()) return true;
+  if (!session.idToken) return false;
   try {
     const resp = await fetch(
       `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`,
@@ -111,9 +112,11 @@ async function verifyAuthTokenWithServer(session: SpectraSession): Promise<boole
     );
     if (resp.status === 400 || resp.status === 401) return false;
     if (!resp.ok) return true;
-    const json = await resp.json() as { users?: Array<{ localId?: string; disabled?: boolean }> };
+    const json = await resp.json() as {
+      users?: Array<{ localId?: string; disabled?: boolean; emailVerified?: boolean }>;
+    };
     const u = json.users?.[0];
-    if (!u || u.localId !== session.uid || u.disabled) return false;
+    if (!u || u.localId !== session.uid || u.disabled || !u.emailVerified) return false;
     return true;
   } catch {
     return true;

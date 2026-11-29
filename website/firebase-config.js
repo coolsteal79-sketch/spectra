@@ -1,10 +1,10 @@
 export const firebaseConfig = {
-  apiKey: '__FIREBASE_API_KEY__',
-  authDomain: 'spectra-id-79a4.firebaseapp.com',
-  projectId: 'spectra-id-79a4',
-  storageBucket: 'spectra-id-79a4.firebasestorage.app',
-  messagingSenderId: '__FIREBASE_SENDER_ID__',
-  appId: '__FIREBASE_APP_ID__',
+  apiKey: 'AIzaSyAun6sIlYbDScQJZ5s3mwWTaCCaSriRzC8',
+  authDomain: 'spectra-f48c3.firebaseapp.com',
+  projectId: 'spectra-f48c3',
+  storageBucket: 'spectra-f48c3.firebasestorage.app',
+  messagingSenderId: '1060352907632',
+  appId: '1:1060352907632:web:b25c8c290e7653fc9bd7b5',
 };
 
 export const ADMIN_EMAIL = 'sonagemini8@gmail.com';

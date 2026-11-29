@@ -28,13 +28,14 @@
         </div>
       </div>
 
-      <div class="tabs stagger-1" role="tablist">
+      <div class="tabs stagger-1" id="tabsBar" role="tablist">
         <button class="tab-btn active" id="tabLogin" type="button">Sign In</button>
         <button class="tab-btn" id="tabRegister" type="button">Register</button>
       </div>
 
       <div id="statusBox" class="status" role="alert"></div>
 
+      <!-- Sign In / Register view -->
       <form id="authForm" class="stagger-2" style="display:flex;flex-direction:column;gap:14px" novalidate>
         <div class="field">
           <label for="email" id="lblEmail">Email</label>
@@ -44,7 +45,10 @@
         </div>
 
         <div class="field">
-          <label for="password" id="lblPass">Password</label>
+          <div class="field-head">
+            <label for="password" id="lblPass">Password</label>
+            <button type="button" class="link-btn" id="btnForgot">Forgot password?</button>
+          </div>
           <div class="input-wrap">
             <input id="password" type="password" autocomplete="current-password" placeholder="At least 6 characters" required style="padding-right:64px">
             <button type="button" class="eye-btn" id="togglePass">Show</button>
@@ -54,15 +58,58 @@
         <button class="btn btn-pri" id="btnSubmit" type="submit">Sign In to Spectra ID</button>
       </form>
 
-      <div class="divider stagger-3" id="dividerTxt">or</div>
+      <!-- Verify Email view -->
+      <div id="verifyPanel" class="panel-box" style="display:none">
+        <h2 id="vTitle">Verify Your Email</h2>
+        <p id="vDesc">We sent a confirmation link to your email. Confirm your address to activate Spectra ID &amp; CLI.</p>
+        <div class="uid-text" id="vEmailLabel" style="color:var(--gold)"></div>
+        <div class="field">
+          <label for="verifyCodeInput" id="lblVerifyCode">Optional: paste email verification code or link</label>
+          <div class="input-wrap">
+            <input id="verifyCodeInput" type="text" placeholder="oobCode or https://...">
+          </div>
+        </div>
+        <button class="btn btn-pri" id="btnVerifyConfirm" type="button">Confirm &amp; Check Verification</button>
+        <div class="actions">
+          <button class="btn btn-out" id="btnResendVerify" type="button" style="flex:1">Resend Email</button>
+          <button class="btn btn-out" id="btnVerifySignOut" type="button" style="flex:1">Switch Account</button>
+        </div>
+      </div>
 
-      <button class="btn btn-out stagger-3" id="btnGoogle" type="button">
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z"/></svg>
-        <span id="googleTxt">Continue with Google</span>
-      </button>
+      <!-- Reset Password via Email Code view -->
+      <div id="resetPanel" class="panel-box" style="display:none">
+        <h2 id="rTitle">Reset Password via Email</h2>
+        <p id="rDesc">Enter your account email to receive a reset code/link, then enter the code and your new password to sign in to CLI.</p>
+
+        <div class="field">
+          <label for="resetEmail" id="lblResetEmail">Account Email</label>
+          <div class="input-wrap">
+            <input id="resetEmail" type="email" autocomplete="email" inputmode="email" placeholder="name@example.com">
+          </div>
+        </div>
+        <button class="btn btn-out" id="btnSendReset" type="button">Send Reset Code to Email</button>
+
+        <div class="field" style="margin-top:4px">
+          <label for="resetCode" id="lblResetCode">Code or link from email (oobCode)</label>
+          <div class="input-wrap">
+            <input id="resetCode" type="text" placeholder="Paste code or reset URL from email">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="resetNewPass" id="lblResetPass">New Password</label>
+          <div class="input-wrap">
+            <input id="resetNewPass" type="password" autocomplete="new-password" placeholder="At least 6 characters" style="padding-right:64px">
+            <button type="button" class="eye-btn" id="toggleResetPass">Show</button>
+          </div>
+        </div>
+
+        <button class="btn btn-pri" id="btnConfirmReset" type="button">Change Password &amp; Sign In</button>
+        <button class="btn btn-out" id="btnBackToAuth" type="button">← Back to Sign In</button>
+      </div>
 
       <div class="foot-links stagger-4">
-        <a id="backHome" href="index.html">← Back to Spectra Portal</a>
+        <a id="backHome" href="index.html">← Spectra Portal</a>
         <a href="link.html" id="goLinkHint">Link CLI →</a>
       </div>
     </section>
@@ -74,10 +121,12 @@
       getAuth,
       signInWithEmailAndPassword,
       createUserWithEmailAndPassword,
-      signInWithPopup,
-      signInWithRedirect,
-      getRedirectResult,
-      GoogleAuthProvider,
+      sendEmailVerification,
+      sendPasswordResetEmail,
+      verifyPasswordResetCode,
+      confirmPasswordReset,
+      applyActionCode,
+      signOut,
       onAuthStateChanged,
     } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
     import { firebaseConfig } from './firebase-config.js';
@@ -91,24 +140,42 @@
         lblEmail: 'Email',
         lblPass: 'Password',
         passPh: 'At least 6 characters',
+        forgot: 'Forgot password?',
         show: 'Show',
         hide: 'Hide',
         submitLogin: 'Sign In to Spectra ID',
-        submitReg: 'Create Spectra ID',
-        or: 'or',
-        google: 'Continue with Google',
-        back: '← Back to Spectra Portal',
+        submitReg: 'Create Account & Verify Email',
+        back: '← Spectra Portal',
         linkHint: 'Link CLI →',
-        errNotConfigured: 'Firebase project is not connected yet: create a project in Firebase Console and add its Web SDK config to firebase-config.js.',
+        vTitle: 'Verify Your Email',
+        vDesc: 'Confirm your email address using the link sent to your inbox before activating Spectra CLI.',
+        lblVerifyCode: 'Optional: paste verification link or code',
+        vBtnCheck: 'Confirm & Check Verification',
+        vBtnResend: 'Resend Email',
+        vBtnSwitch: 'Switch Account',
+        rTitle: 'Reset Password via Email',
+        rDesc: 'Enter your account email to get a reset link/code, then paste the code (or full link) below and set a new password to sign in to CLI.',
+        lblResetEmail: 'Account Email',
+        rBtnSend: 'Send Reset Code to Email',
+        lblResetCode: 'Reset code or link from email (oobCode)',
+        rCodePh: 'Paste oobCode or reset URL',
+        lblResetPass: 'New Password',
+        rBtnConfirm: 'Change Password & Sign In',
+        rBtnBack: '← Back to Sign In',
+        errNotConfigured: 'Firebase project is not connected yet in firebase-config.js.',
         errBadCreds: 'Invalid email or password.',
         errInUse: 'This email is already registered. Switch to "Sign In".',
         errWeak: 'Password must be at least 6 characters.',
         errEmail: 'Enter a valid email address.',
-        errDomain: 'Domain is not added to Firebase Authorized Domains.',
-        errPopup: 'Popup was blocked by browser. Please allow popups and try again.',
-        errAuth: 'Authentication failed.',
+        errTooMany: 'Too many attempts. Wait a moment and try again.',
+        errCode: 'Invalid or expired code/link. Request a new email.',
         errFields: 'Enter email and password (at least 6 characters).',
-        okRedirect: 'Signed in. Opening linking confirmation...',
+        errNeedEmail: 'Enter your account email first.',
+        errNotVerifiedYet: 'Email is not verified yet. Open the link in your inbox (or spam folder) and click Confirm again.',
+        okVerifySent: 'Verification email sent! Check your inbox and spam folder, then confirm.',
+        okResetSent: 'Password reset email sent! Paste the code/link from the email below (or reset via the link) and set your new password.',
+        okResetDone: 'Password changed! Signing in to activate Spectra CLI...',
+        okRedirect: 'Email verified! Opening CLI linking confirmation...',
       },
       ru: {
         pageTitle: 'Spectra ID — Вход и регистрация',
@@ -118,48 +185,111 @@
         lblEmail: 'Email',
         lblPass: 'Пароль',
         passPh: 'Минимум 6 символов',
+        forgot: 'Забыли пароль?',
         show: 'Показать',
         hide: 'Скрыть',
         submitLogin: 'Войти в Spectra ID',
-        submitReg: 'Создать Spectra ID',
-        or: 'или',
-        google: 'Продолжить с Google',
+        submitReg: 'Создать аккаунт и подтвердить почту',
         back: '← На портал Spectra',
         linkHint: 'Связать CLI →',
-        errNotConfigured: 'Firebase проект ещё не подключён: создайте проект в Firebase Console и добавьте его SDK-конфиг в firebase-config.js.',
+        vTitle: 'Подтвердите почту',
+        vDesc: 'Для активации Spectra ID и CLI перейдите по ссылке из письма или вставьте код/ссылку ниже.',
+        lblVerifyCode: 'Если нужно: вставьте ссылку или код из письма',
+        vBtnCheck: 'Проверить подтверждение',
+        vBtnResend: 'Отправить письмо ещё раз',
+        vBtnSwitch: 'Сменить аккаунт',
+        rTitle: 'Сброс пароля через почту',
+        rDesc: 'Введите почту аккаунта — придёт письмо с кодом/ссылкой. Вставьте код или ссылку ниже, задайте новый пароль и сразу войдите в CLI.',
+        lblResetEmail: 'Email аккаунта',
+        rBtnSend: 'Отправить код сброса на почту',
+        lblResetCode: 'Код или ссылка из письма (oobCode)',
+        rCodePh: 'Вставьте код oobCode или ссылку из письма',
+        lblResetPass: 'Новый пароль',
+        rBtnConfirm: 'Сменить пароль и войти',
+        rBtnBack: '← Вернуться ко входу',
+        errNotConfigured: 'Firebase проект ещё не подключён в firebase-config.js.',
         errBadCreds: 'Неверный email или пароль.',
         errInUse: 'Этот email уже зарегистрирован. Переключитесь на «Вход».',
         errWeak: 'Пароль должен содержать минимум 6 символов.',
         errEmail: 'Введите корректный email.',
-        errDomain: 'Домен не добавлен в Firebase Authorized Domains.',
-        errPopup: 'Браузер заблокировал окно входа. Повторите попытку.',
-        errAuth: 'Ошибка авторизации.',
+        errTooMany: 'Слишком много запросов. Подождите немного и повторите.',
+        errCode: 'Неверный или просроченный код/ссылка. Запросите новое письмо.',
         errFields: 'Укажите email и пароль (минимум 6 символов).',
-        okRedirect: 'Вход выполнен. Переход на подтверждение связывания...',
+        errNeedEmail: 'Сначала введите email аккаунта.',
+        errNotVerifiedYet: 'Почта ещё не подтверждена. Откройте ссылку из письма (проверьте «Спам») и нажмите «Проверить подтверждение».',
+        okVerifySent: 'Письмо для подтверждения отправлено! Проверьте входящие и папку «Спам».',
+        okResetSent: 'Код/ссылка для сброса отправлены на почту! Вставьте код или ссылку ниже и введите новый пароль.',
+        okResetDone: 'Пароль успешно изменён! Выполняется вход для активации Spectra CLI...',
+        okRedirect: 'Почта подтверждена! Переход к активации CLI...',
       },
     };
 
     const params = new URLSearchParams(location.search);
     const port = params.get('port') || '';
     const nonce = params.get('nonce') || '';
+    const actionMode = params.get('mode') || '';
+    const actionOobCode = params.get('oobCode') || '';
     let lang = params.get('lang') || localStorage.getItem('spectra_web_lang') || 'en';
     if (!I18N[lang]) lang = 'en';
 
     const statusBox = document.getElementById('statusBox');
+    const tabsBar = document.getElementById('tabsBar');
+    const authForm = document.getElementById('authForm');
+    const verifyPanel = document.getElementById('verifyPanel');
+    const resetPanel = document.getElementById('resetPanel');
     const tabLogin = document.getElementById('tabLogin');
     const tabRegister = document.getElementById('tabRegister');
     const btnSubmit = document.getElementById('btnSubmit');
+    const btnForgot = document.getElementById('btnForgot');
     const passInput = document.getElementById('password');
     const togglePass = document.getElementById('togglePass');
-    let mode = 'login';
-    let lastErrKey = '';
+    const resetPassInput = document.getElementById('resetNewPass');
+    const toggleResetPass = document.getElementById('toggleResetPass');
+
+    let view = 'auth'; // 'auth' | 'verify' | 'reset'
+    let mode = 'login'; // 'login' | 'register'
+    let lastStatusKey = '';
+    let lastStatusKind = 'ok';
+    let resendCooldown = 0;
 
     function tx(k) { return (I18N[lang] || I18N.en)[k] || k; }
 
-    function showStatus(msg, err = false, i18nKey = '') {
-      lastErrKey = i18nKey;
+    function showStatus(msg, kind = 'ok', key = '') {
+      lastStatusKey = key;
+      lastStatusKind = kind;
       statusBox.textContent = msg;
-      statusBox.className = 'status show ' + (err ? 'err' : 'ok');
+      statusBox.className = 'status show ' + kind;
+    }
+
+    function setView(nextView) {
+      view = nextView;
+      tabsBar.style.display = nextView === 'auth' ? 'grid' : 'none';
+      authForm.style.display = nextView === 'auth' ? 'flex' : 'none';
+      verifyPanel.style.display = nextView === 'verify' ? 'flex' : 'none';
+      resetPanel.style.display = nextView === 'reset' ? 'flex' : 'none';
+    }
+
+    function extractOobCode(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (s.includes('oobCode=')) {
+        try {
+          const u = new URL(s.startsWith('http') ? s : 'https://x/?' + s);
+          return u.searchParams.get('oobCode') || s;
+        } catch {
+          const m = s.match(/oobCode=([^&\s]+)/);
+          return m ? decodeURIComponent(m[1]) : s;
+        }
+      }
+      return s;
+    }
+
+    function continueUrl() {
+      const u = new URL(location.origin + location.pathname);
+      if (port) u.searchParams.set('port', port);
+      if (nonce) u.searchParams.set('nonce', nonce);
+      u.searchParams.set('lang', lang);
+      return u.toString();
     }
 
     function applyLang(next) {
@@ -173,20 +303,39 @@
       document.getElementById('lblEmail').textContent = tx('lblEmail');
       document.getElementById('lblPass').textContent = tx('lblPass');
       passInput.placeholder = tx('passPh');
+      btnForgot.textContent = tx('forgot');
       togglePass.textContent = passInput.type === 'password' ? tx('show') : tx('hide');
+      toggleResetPass.textContent = resetPassInput.type === 'password' ? tx('show') : tx('hide');
       btnSubmit.textContent = mode === 'login' ? tx('submitLogin') : tx('submitReg');
-      document.getElementById('dividerTxt').textContent = tx('or');
-      document.getElementById('googleTxt').textContent = tx('google');
       document.getElementById('backHome').textContent = tx('back');
       document.getElementById('goLinkHint').textContent = tx('linkHint');
+
+      document.getElementById('vTitle').textContent = tx('vTitle');
+      document.getElementById('vDesc').textContent = tx('vDesc');
+      document.getElementById('lblVerifyCode').textContent = tx('lblVerifyCode');
+      document.getElementById('btnVerifyConfirm').textContent = tx('vBtnCheck');
+      document.getElementById('btnResendVerify').textContent = tx('vBtnResend');
+      document.getElementById('btnVerifySignOut').textContent = tx('vBtnSwitch');
+
+      document.getElementById('rTitle').textContent = tx('rTitle');
+      document.getElementById('rDesc').textContent = tx('rDesc');
+      document.getElementById('lblResetEmail').textContent = tx('lblResetEmail');
+      document.getElementById('btnSendReset').textContent = tx('rBtnSend');
+      document.getElementById('lblResetCode').textContent = tx('lblResetCode');
+      document.getElementById('resetCode').placeholder = tx('rCodePh');
+      document.getElementById('lblResetPass').textContent = tx('lblResetPass');
+      resetPassInput.placeholder = tx('passPh');
+      document.getElementById('btnConfirmReset').textContent = tx('rBtnConfirm');
+      document.getElementById('btnBackToAuth').textContent = tx('rBtnBack');
+
       document.getElementById('langEn').classList.toggle('active', lang === 'en');
       document.getElementById('langRu').classList.toggle('active', lang === 'ru');
       const qs = new URLSearchParams(location.search);
       qs.set('lang', lang);
       document.getElementById('backHome').href = 'index.html?lang=' + encodeURIComponent(lang);
       document.getElementById('goLinkHint').href = 'link.html?' + qs.toString();
-      if (lastErrKey && statusBox.classList.contains('show')) {
-        statusBox.textContent = tx(lastErrKey);
+      if (lastStatusKey && statusBox.classList.contains('show')) {
+        statusBox.textContent = tx(lastStatusKey);
       }
     }
 
@@ -199,9 +348,9 @@
       if (code === 'auth/email-already-in-use') return tx('errInUse');
       if (code === 'auth/weak-password') return tx('errWeak');
       if (code === 'auth/invalid-email') return tx('errEmail');
-      if (code === 'auth/unauthorized-domain') return tx('errDomain');
-      if (code === 'auth/popup-blocked') return tx('errPopup');
-      return e?.message || tx('errAuth');
+      if (code === 'auth/too-many-requests') return tx('errTooMany');
+      if (code === 'auth/invalid-action-code' || code === 'auth/expired-action-code') return tx('errCode');
+      return e?.message || 'Error';
     }
 
     function setMode(next) {
@@ -209,16 +358,22 @@
       tabLogin.classList.toggle('active', mode === 'login');
       tabRegister.classList.toggle('active', mode === 'register');
       passInput.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+      btnForgot.style.display = mode === 'login' ? 'inline-block' : 'none';
       btnSubmit.textContent = mode === 'login' ? tx('submitLogin') : tx('submitReg');
       statusBox.classList.remove('show');
     }
-    tabLogin.onclick = () => setMode('login');
-    tabRegister.onclick = () => setMode('register');
+    tabLogin.onclick = () => { setView('auth'); setMode('login'); };
+    tabRegister.onclick = () => { setView('auth'); setMode('register'); };
 
     togglePass.onclick = () => {
-      const hidden = passInput.type === 'password';
-      passInput.type = hidden ? 'text' : 'password';
-      togglePass.textContent = hidden ? tx('hide') : tx('show');
+      const h = passInput.type === 'password';
+      passInput.type = h ? 'text' : 'password';
+      togglePass.textContent = h ? tx('hide') : tx('show');
+    };
+    toggleResetPass.onclick = () => {
+      const h = resetPassInput.type === 'password';
+      resetPassInput.type = h ? 'text' : 'password';
+      toggleResetPass.textContent = h ? tx('hide') : tx('show');
     };
 
     const goToLinkPage = () => {
@@ -229,62 +384,181 @@
       location.href = 'link.html?' + qs.toString();
     };
 
+    btnForgot.onclick = () => {
+      document.getElementById('resetEmail').value = document.getElementById('email').value.trim();
+      statusBox.classList.remove('show');
+      setView('reset');
+    };
+    document.getElementById('btnBackToAuth').onclick = () => {
+      statusBox.classList.remove('show');
+      setView('auth');
+    };
+
     applyLang(lang);
 
     if (!firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith('__')) {
-      showStatus(tx('errNotConfigured'), true, 'errNotConfigured');
+      showStatus(tx('errNotConfigured'), 'err', 'errNotConfigured');
       btnSubmit.disabled = true;
-      document.getElementById('btnGoogle').disabled = true;
     } else {
       const app = initializeApp(firebaseConfig);
       const auth = getAuth(app);
+      auth.languageCode = lang;
 
-      getRedirectResult(auth).then((res) => {
-        if (res?.user) goToLinkPage();
-      }).catch((e) => showStatus(friendlyError(e), true));
+      if (actionMode === 'resetPassword' && actionOobCode) {
+        setView('reset');
+        document.getElementById('resetCode').value = actionOobCode;
+      } else if (actionMode === 'verifyEmail' && actionOobCode) {
+        applyActionCode(auth, actionOobCode)
+          .then(async () => {
+            if (auth.currentUser) await auth.currentUser.reload();
+            if (auth.currentUser?.emailVerified) {
+              showStatus(tx('okRedirect'), 'ok', 'okRedirect');
+              setTimeout(goToLinkPage, 350);
+            }
+          })
+          .catch((e) => showStatus(friendlyError(e), 'err'));
+      }
 
-      onAuthStateChanged(auth, (user) => {
-        if (user) {
-          showStatus(tx('okRedirect'), false, 'okRedirect');
-          setTimeout(goToLinkPage, 320);
+      onAuthStateChanged(auth, async (user) => {
+        if (!user) return;
+        try { await user.reload(); } catch {}
+        if (user.emailVerified) {
+          if (view !== 'reset') {
+            showStatus(tx('okRedirect'), 'ok', 'okRedirect');
+            setTimeout(goToLinkPage, 320);
+          }
+        } else if (view !== 'reset') {
+          document.getElementById('vEmailLabel').textContent = user.email || user.uid;
+          setView('verify');
         }
       });
 
-      document.getElementById('authForm').onsubmit = async (ev) => {
+      authForm.onsubmit = async (ev) => {
         ev.preventDefault();
         const email = document.getElementById('email').value.trim();
         const pass = passInput.value;
         if (!email || pass.length < 6) {
-          showStatus(tx('errFields'), true, 'errFields');
+          showStatus(tx('errFields'), 'err', 'errFields');
           return;
         }
         btnSubmit.disabled = true;
         try {
           if (mode === 'login') {
-            await signInWithEmailAndPassword(auth, email, pass);
+            const cred = await signInWithEmailAndPassword(auth, email, pass);
+            await cred.user.reload();
+            if (!cred.user.emailVerified) {
+              await sendEmailVerification(cred.user, { url: continueUrl() }).catch(() => {});
+              document.getElementById('vEmailLabel').textContent = cred.user.email || email;
+              setView('verify');
+              showStatus(tx('okVerifySent'), 'warn', 'okVerifySent');
+            } else {
+              goToLinkPage();
+            }
           } else {
-            await createUserWithEmailAndPassword(auth, email, pass);
+            const cred = await createUserWithEmailAndPassword(auth, email, pass);
+            await sendEmailVerification(cred.user, { url: continueUrl() });
+            document.getElementById('vEmailLabel').textContent = cred.user.email || email;
+            setView('verify');
+            showStatus(tx('okVerifySent'), 'warn', 'okVerifySent');
           }
-          goToLinkPage();
         } catch (e) {
-          showStatus(friendlyError(e), true);
+          showStatus(friendlyError(e), 'err');
         } finally {
           btnSubmit.disabled = false;
         }
       };
 
-      document.getElementById('btnGoogle').onclick = async () => {
-        const provider = new GoogleAuthProvider();
+      document.getElementById('btnVerifyConfirm').onclick = async () => {
+        const code = extractOobCode(document.getElementById('verifyCodeInput').value);
+        if (code) {
+          try {
+            await applyActionCode(auth, code);
+          } catch (e) {
+            showStatus(friendlyError(e), 'err');
+            return;
+          }
+        }
+        if (!auth.currentUser) {
+          setView('auth');
+          return;
+        }
+        await auth.currentUser.reload();
+        if (auth.currentUser.emailVerified) {
+          showStatus(tx('okRedirect'), 'ok', 'okRedirect');
+          setTimeout(goToLinkPage, 300);
+        } else {
+          showStatus(tx('errNotVerifiedYet'), 'warn', 'errNotVerifiedYet');
+        }
+      };
+
+      document.getElementById('btnResendVerify').onclick = async () => {
+        if (!auth.currentUser) return;
+        const now = Date.now();
+        if (now < resendCooldown) return;
         try {
-          const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-          if (isMobile) {
-            await signInWithRedirect(auth, provider);
+          await sendEmailVerification(auth.currentUser, { url: continueUrl() });
+          resendCooldown = now + 25000;
+          showStatus(tx('okVerifySent'), 'ok', 'okVerifySent');
+        } catch (e) {
+          showStatus(friendlyError(e), 'err');
+        }
+      };
+
+      document.getElementById('btnVerifySignOut').onclick = async () => {
+        await signOut(auth);
+        statusBox.classList.remove('show');
+        setView('auth');
+      };
+
+      document.getElementById('btnSendReset').onclick = async () => {
+        const email = document.getElementById('resetEmail').value.trim();
+        if (!email) {
+          showStatus(tx('errNeedEmail'), 'err', 'errNeedEmail');
+          return;
+        }
+        const b = document.getElementById('btnSendReset');
+        b.disabled = true;
+        try {
+          await sendPasswordResetEmail(auth, email, { url: continueUrl() });
+          showStatus(tx('okResetSent'), 'ok', 'okResetSent');
+        } catch (e) {
+          showStatus(friendlyError(e), 'err');
+        } finally {
+          b.disabled = false;
+        }
+      };
+
+      document.getElementById('btnConfirmReset').onclick = async () => {
+        const code = extractOobCode(document.getElementById('resetCode').value);
+        const newPass = resetPassInput.value;
+        if (!code) {
+          showStatus(tx('errCode'), 'err', 'errCode');
+          return;
+        }
+        if (newPass.length < 6) {
+          showStatus(tx('errWeak'), 'err', 'errWeak');
+          return;
+        }
+        const b = document.getElementById('btnConfirmReset');
+        b.disabled = true;
+        try {
+          const accEmail = await verifyPasswordResetCode(auth, code);
+          await confirmPasswordReset(auth, code, newPass);
+          showStatus(tx('okResetDone'), 'ok', 'okResetDone');
+          const cred = await signInWithEmailAndPassword(auth, accEmail, newPass);
+          await cred.user.reload();
+          if (cred.user.emailVerified) {
+            setTimeout(goToLinkPage, 350);
           } else {
-            await signInWithPopup(auth, provider);
-            goToLinkPage();
+            await sendEmailVerification(cred.user, { url: continueUrl() }).catch(() => {});
+            document.getElementById('vEmailLabel').textContent = cred.user.email || accEmail;
+            setView('verify');
+            showStatus(tx('okVerifySent'), 'warn', 'okVerifySent');
           }
         } catch (e) {
-          showStatus(friendlyError(e), true);
+          showStatus(friendlyError(e), 'err');
+        } finally {
+          b.disabled = false;
         }
       };
     }

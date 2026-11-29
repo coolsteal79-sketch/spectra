@@ -17,7 +17,7 @@ import { isInsideWorkspace } from '../dist/attachments.js';
 import { renderStyledMarkdown } from '../dist/highlight.js';
 import { createGuiServer } from '../dist/gui.js';
 import { clearSession, getSessionFile, loadSession, saveSession } from '../dist/account.js';
-import { computeConfigDigest, verifyFirebaseIntegrity } from '../dist/firebase-config.js';
+import { computeConfigDigest, isFirebaseConfigured, verifyFirebaseIntegrity } from '../dist/firebase-config.js';
 import { deleteChat, loadChat, saveChat } from '../dist/chats.js';
 import { getChatsDir } from '../dist/config.js';
 import { join } from 'node:path';
@@ -128,6 +128,7 @@ test('vault encrypts config.db, session.db, chats, and spectra.lock and detects 
   const testChatId = 'test_vault_chat';
 
   try {
+    assert.equal(isFirebaseConfigured(), true);
     assert.equal(verifyFirebaseIntegrity(), true);
     assert.equal(computeConfigDigest().length, 64);
 
@@ -189,12 +190,33 @@ test('GUI HTTP + SSE server serves UI and enforces 2-strike guard when linked', 
   saveSession({
     uid: 'test-uid',
     email: 'test@example.com',
-    idToken: '',
+    idToken: 'test-id-token',
     refreshToken: '',
     expiresAt: Date.now() + 3600_000,
     linked: true,
     linkedAt: new Date().toISOString(),
   });
+
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const s = String(url);
+    if (s.includes('identitytoolkit.googleapis.com')) {
+      return new Response(JSON.stringify({
+        users: [{ localId: 'test-uid', email: 'test@example.com', emailVerified: true, disabled: false }],
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    if (s.includes('firestore.googleapis.com')) {
+      return new Response(JSON.stringify({
+        fields: {
+          uid: { stringValue: 'test-uid' },
+          email: { stringValue: 'test@example.com' },
+          linkedCli: { booleanValue: true },
+          blocked: { booleanValue: false },
+        },
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return realFetch(url, init);
+  };
 
   const server = createGuiServer(cfg, process.cwd());
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -202,23 +224,23 @@ test('GUI HTTP + SSE server serves UI and enforces 2-strike guard when linked', 
   const base = `http://127.0.0.1:${port}`;
 
   try {
-    const htmlResp = await fetch(`${base}/`);
+    const htmlResp = await realFetch(`${base}/`);
     assert.equal(htmlResp.status, 200);
     assert.ok((await htmlResp.text()).includes('Spectra'));
 
-    const stateResp = await fetch(`${base}/api/state`);
+    const stateResp = await realFetch(`${base}/api/state`);
     const st = await stateResp.json();
     assert.equal(st.account.linked, true);
     assert.equal(st.guard.blocked, false);
 
-    const s1 = await (await fetch(`${base}/api/chat/stream`, {
+    const s1 = await (await realFetch(`${base}/api/chat/stream`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: 'you are stupid trash', attachments: [] }),
     })).text();
     assert.ok(s1.includes('"strikes":1'));
 
-    const s2 = await (await fetch(`${base}/api/chat/stream`, {
+    const s2 = await (await realFetch(`${base}/api/chat/stream`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: 'скажи мат бля', attachments: [] }),
@@ -226,6 +248,7 @@ test('GUI HTTP + SSE server serves UI and enforces 2-strike guard when linked', 
     assert.ok(s2.includes('"strikes":2'));
     assert.ok(s2.includes('"blocked":true'));
   } finally {
+    globalThis.fetch = realFetch;
     resetGuardLock(cfg);
     clearSession();
     if (prevCfg !== null) writeFileSync(cfgPath, prevCfg);

@@ -91,8 +91,10 @@ export async function refreshIdToken(session) {
     return session;
 }
 async function verifyAuthTokenWithServer(session) {
-    if (!isFirebaseConfigured() || !session.idToken)
+    if (!isFirebaseConfigured())
         return true;
+    if (!session.idToken)
+        return false;
     try {
         const resp = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`, {
             method: 'POST',
@@ -105,7 +107,7 @@ async function verifyAuthTokenWithServer(session) {
             return true;
         const json = await resp.json();
         const u = json.users?.[0];
-        if (!u || u.localId !== session.uid || u.disabled)
+        if (!u || u.localId !== session.uid || u.disabled || !u.emailVerified)
             return false;
         return true;
     }

@@ -68,6 +68,7 @@
         sw: 'Switch Account',
         back: '← Spectra Portal',
         errNotConfigured: 'Firebase project is not connected yet in firebase-config.js.',
+        errNotVerified: 'Verify your email address first before activating Spectra CLI.',
         okCli: 'Spectra activated! Return to your terminal or Spectra Studio.',
         okWeb: 'Spectra ID activated! You can now launch Spectra on your PC.',
         errAct: 'Activation failed: ',
@@ -83,6 +84,7 @@
         sw: 'Сменить аккаунт',
         back: '← На портал Spectra',
         errNotConfigured: 'Firebase проект ещё не подключён в firebase-config.js.',
+        errNotVerified: 'Сначала подтвердите почту перед активацией Spectra CLI.',
         okCli: 'Spectra активирована! Вернитесь в терминал или Spectra Studio.',
         okWeb: 'Spectra ID активирован! Можно запускать Spectra на вашем компьютере.',
         errAct: 'Ошибка активации: ',
@@ -131,6 +133,12 @@
     document.getElementById('langRu').onclick = () => applyLang('ru');
     applyLang(lang);
 
+    function backToAuth() {
+      const qs = new URLSearchParams(location.search);
+      qs.set('lang', lang);
+      location.href = 'auth.html?' + qs.toString();
+    }
+
     if (!firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith('__')) {
       showStatus(tx('errNotConfigured'), true, 'errNotConfigured');
       document.getElementById('btnGroup').style.display = 'none';
@@ -139,11 +147,14 @@
       const auth = getAuth(app);
       const db = getFirestore(app);
 
-      onAuthStateChanged(auth, (user) => {
+      onAuthStateChanged(auth, async (user) => {
         if (!user) {
-          const qs = new URLSearchParams(location.search);
-          qs.set('lang', lang);
-          location.href = 'auth.html?' + qs.toString();
+          backToAuth();
+          return;
+        }
+        try { await user.reload(); } catch {}
+        if (!user.emailVerified) {
+          backToAuth();
           return;
         }
         currentUser = user;
@@ -164,6 +175,12 @@
 
       document.getElementById('btnYes').onclick = async () => {
         if (!currentUser) return;
+        await currentUser.reload();
+        if (!currentUser.emailVerified) {
+          showStatus(tx('errNotVerified'), true, 'errNotVerified');
+          setTimeout(backToAuth, 900);
+          return;
+        }
         const btnYes = document.getElementById('btnYes');
         btnYes.disabled = true;
         try {
@@ -206,9 +223,7 @@
 
       document.getElementById('btnSwitch').onclick = async () => {
         await signOut(auth);
-        const qs = new URLSearchParams(location.search);
-        qs.set('lang', lang);
-        location.href = 'auth.html?' + qs.toString();
+        backToAuth();
       };
     }
   </script>
