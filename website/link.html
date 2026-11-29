@@ -1,42 +1,53 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-  <title>Связать Spectra ID с Spectra CLI</title>
+  <title>Link Spectra ID to Spectra CLI</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="bg-aurora" aria-hidden="true"></div>
   <main class="auth-wrap">
     <section class="auth-card">
-      <div class="auth-head">
-        <svg width="40" height="40" viewBox="0 0 64 64" fill="none">
-          <defs><linearGradient id="sg" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#ff6b35"/><stop offset="100%" stop-color="#fbbf24"/></linearGradient></defs>
-          <rect x="4" y="4" width="56" height="56" rx="16" fill="#181524" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
-          <path d="M44 18H24L18 25L24 32H40L46 39L40 46H20" stroke="url(#sg)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <div>
-          <h1>Связать Spectra ID с Spectra CLI?</h1>
-          <p>Подтвердите активацию приложения</p>
+      <div class="card-top">
+        <div class="auth-head">
+          <svg class="logo-mark" width="42" height="42" viewBox="0 0 64 64" fill="none" aria-label="Spectra logo">
+            <defs><linearGradient id="sg" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#ff6b35"/><stop offset="100%" stop-color="#fbbf24"/></linearGradient></defs>
+            <rect x="4" y="4" width="56" height="56" rx="16" fill="#181524" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
+            <path d="M44 18H24L18 25L24 32H40L46 39L40 46H20" stroke="url(#sg)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div>
+            <h1 id="linkTitle">Link Spectra ID to Spectra CLI?</h1>
+            <p id="linkSub">Confirm application activation</p>
+          </div>
+        </div>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" id="langEn">EN</button>
+          <button type="button" class="lang-btn" id="langRu">RU</button>
         </div>
       </div>
 
-      <div class="user-badge" id="userBadge">
+      <div class="user-badge stagger-1" id="userBadge">
         <div class="avatar" id="userAva">S</div>
         <div style="min-width:0">
-          <div id="userEmail" style="font-weight:600;word-break:break-word">Проверка аккаунта...</div>
+          <div id="userEmail" style="font-weight:600;word-break:break-word">Checking account...</div>
           <div id="userUid" class="uid-text"></div>
         </div>
       </div>
 
       <div id="statusBox" class="status" role="alert"></div>
 
-      <div class="actions" id="btnGroup" style="justify-content:stretch">
-        <button class="btn btn-pri" id="btnYes" type="button" style="flex:1">Да, активировать</button>
-        <button class="btn btn-danger" id="btnNo" type="button" style="flex:1">Нет</button>
+      <div class="actions stagger-2" id="btnGroup" style="justify-content:stretch">
+        <button class="btn btn-pri" id="btnYes" type="button" style="flex:1">Yes, Activate</button>
+        <button class="btn btn-danger" id="btnNo" type="button" style="flex:1">No</button>
       </div>
 
-      <button class="btn btn-out" id="btnSwitch" type="button">Сменить аккаунт</button>
+      <button class="btn btn-out stagger-3" id="btnSwitch" type="button">Switch Account</button>
+
+      <div class="foot-links stagger-4">
+        <a id="backHome" href="index.html">← Spectra Portal</a>
+      </div>
     </section>
   </main>
 
@@ -46,28 +57,93 @@
     import { getFirestore, doc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
     import { firebaseConfig } from './firebase-config.js';
 
+    const I18N = {
+      en: {
+        pageTitle: 'Link Spectra ID to Spectra CLI',
+        title: 'Link Spectra ID to Spectra CLI?',
+        sub: 'Confirm application activation',
+        checking: 'Checking account...',
+        yes: 'Yes, Activate',
+        no: 'No',
+        sw: 'Switch Account',
+        back: '← Spectra Portal',
+        errNotConfigured: 'Firebase project is not connected yet in firebase-config.js.',
+        okCli: 'Spectra activated! Return to your terminal or Spectra Studio.',
+        okWeb: 'Spectra ID activated! You can now launch Spectra on your PC.',
+        errAct: 'Activation failed: ',
+        declined: 'Declined. Spectra CLI was not activated — nothing launched in console.',
+      },
+      ru: {
+        pageTitle: 'Связать Spectra ID с Spectra CLI',
+        title: 'Связать Spectra ID с Spectra CLI?',
+        sub: 'Подтвердите активацию приложения',
+        checking: 'Проверка аккаунта...',
+        yes: 'Да, активировать',
+        no: 'Нет',
+        sw: 'Сменить аккаунт',
+        back: '← На портал Spectra',
+        errNotConfigured: 'Firebase проект ещё не подключён в firebase-config.js.',
+        okCli: 'Spectra активирована! Вернитесь в терминал или Spectra Studio.',
+        okWeb: 'Spectra ID активирован! Можно запускать Spectra на вашем компьютере.',
+        errAct: 'Ошибка активации: ',
+        declined: 'Отказано. Spectra CLI не активирована — в консоли ничего не запущено.',
+      },
+    };
+
     const params = new URLSearchParams(location.search);
     const port = params.get('port') || '';
     const nonce = params.get('nonce') || '';
-    const statusBox = document.getElementById('statusBox');
+    let lang = params.get('lang') || localStorage.getItem('spectra_web_lang') || 'en';
+    if (!I18N[lang]) lang = 'en';
 
-    function showStatus(msg, err = false) {
+    const statusBox = document.getElementById('statusBox');
+    let currentUser = null;
+    let lastKey = '';
+
+    function tx(k) { return (I18N[lang] || I18N.en)[k] || k; }
+    function showStatus(msg, err = false, key = '') {
+      lastKey = key;
       statusBox.textContent = msg;
       statusBox.className = 'status show ' + (err ? 'err' : 'ok');
     }
 
+    function applyLang(next) {
+      lang = I18N[next] ? next : 'en';
+      localStorage.setItem('spectra_web_lang', lang);
+      document.documentElement.lang = lang;
+      document.title = tx('pageTitle');
+      document.getElementById('linkTitle').textContent = tx('title');
+      document.getElementById('linkSub').textContent = tx('sub');
+      if (!currentUser) document.getElementById('userEmail').textContent = tx('checking');
+      document.getElementById('btnYes').textContent = tx('yes');
+      document.getElementById('btnNo').textContent = tx('no');
+      document.getElementById('btnSwitch').textContent = tx('sw');
+      document.getElementById('backHome').textContent = tx('back');
+      document.getElementById('backHome').href = 'index.html?lang=' + encodeURIComponent(lang);
+      document.getElementById('langEn').classList.toggle('active', lang === 'en');
+      document.getElementById('langRu').classList.toggle('active', lang === 'ru');
+      if (lastKey && statusBox.classList.contains('show')) {
+        statusBox.textContent = tx(lastKey);
+      }
+    }
+
+    document.getElementById('langEn').onclick = () => applyLang('en');
+    document.getElementById('langRu').onclick = () => applyLang('ru');
+    applyLang(lang);
+
     if (!firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith('__')) {
-      showStatus('Firebase проект ещё не подключён в firebase-config.js.', true);
+      showStatus(tx('errNotConfigured'), true, 'errNotConfigured');
       document.getElementById('btnGroup').style.display = 'none';
     } else {
       const app = initializeApp(firebaseConfig);
       const auth = getAuth(app);
       const db = getFirestore(app);
-      let currentUser = null;
 
       onAuthStateChanged(auth, (user) => {
         if (!user) {
-          location.href = 'auth.html' + location.search;
+          const qs = new URLSearchParams(location.search);
+          qs.set('lang', lang);
+          location.href = 'auth.html?' + qs.toString();
           return;
         }
         currentUser = user;
@@ -113,12 +189,10 @@
           }
 
           document.getElementById('btnGroup').style.display = 'none';
-          showStatus(port
-            ? 'Spectra активирована! Вернитесь в терминал или Spectra Studio.'
-            : 'Spectra ID активирован! Можно запускать Spectra на вашем компьютере.');
+          showStatus(port ? tx('okCli') : tx('okWeb'), false, port ? 'okCli' : 'okWeb');
         } catch (e) {
           btnYes.disabled = false;
-          showStatus('Ошибка активации: ' + (e?.message || e), true);
+          showStatus(tx('errAct') + (e?.message || e), true);
         }
       };
 
@@ -127,12 +201,14 @@
           await notifyCli({ approved: false, nonce });
         } catch {}
         document.getElementById('btnGroup').style.display = 'none';
-        showStatus('Отказано. Spectra CLI не активирована — в консоли ничего не запущено.', true);
+        showStatus(tx('declined'), true, 'declined');
       };
 
       document.getElementById('btnSwitch').onclick = async () => {
         await signOut(auth);
-        location.href = 'auth.html' + location.search;
+        const qs = new URLSearchParams(location.search);
+        qs.set('lang', lang);
+        location.href = 'auth.html?' + qs.toString();
       };
     }
   </script>

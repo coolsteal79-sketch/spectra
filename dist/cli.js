@@ -107,7 +107,7 @@ export async function ensureSpectraActivated(cfg) {
     let session = loadSession();
     if (!session) {
         console.log(`\n  ${th('accent', '*')} ${t('auth_required')}`);
-        const flow = await startBrowserLinkFlow();
+        const flow = await startBrowserLinkFlow(cfg.lang);
         if (!flow.ok || !flow.session) {
             console.log(`  ${th('error', 'x')} ${t('auth_declined')}\n`);
             return false;

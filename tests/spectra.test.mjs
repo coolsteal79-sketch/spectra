@@ -18,13 +18,18 @@ import { renderStyledMarkdown } from '../dist/highlight.js';
 import { createGuiServer } from '../dist/gui.js';
 import { clearSession, getSessionFile, loadSession, saveSession } from '../dist/account.js';
 import { computeConfigDigest, verifyFirebaseIntegrity } from '../dist/firebase-config.js';
+import { deleteChat, loadChat, saveChat } from '../dist/chats.js';
+import { getChatsDir } from '../dist/config.js';
+import { join } from 'node:path';
 
-test('Ollama is removed from providers and i18n covers 10 languages', () => {
+test('Ollama is removed from providers and English is default across 10 languages', () => {
   assert.equal('ollama' in PROVIDERS, false);
+  assert.equal(defaultConfig().lang, 'en');
   assert.equal(ALL_LANGS.length, 10);
   assert.ok(RTL_LANGS.has('ar'));
   setLang('ru');
   assert.ok(t('welcome').includes('Spectra'));
+  setLang('en');
   assert.ok(getDictionary('ar').gui_send.length > 0);
 });
 
@@ -55,7 +60,7 @@ test('guard detects profanity, abuse, and coercion without false positives on co
 
 test('2-strike guard persists Windows root lock file across checks', () => {
   const cfgPath = getConfigFile();
-  const prevRaw = existsSync(cfgPath) ? readFileSync(cfgPath, 'utf-8') : null;
+  const prevRaw = existsSync(cfgPath) ? readFileSync(cfgPath) : null;
   const cfg = defaultConfig();
   resetGuardLock(cfg);
 
@@ -78,7 +83,7 @@ test('2-strike guard persists Windows root lock file across checks', () => {
     assert.equal(state.strikes, 2);
   } finally {
     resetGuardLock(cfg);
-    if (prevRaw !== null) writeFileSync(cfgPath, prevRaw, 'utf-8');
+    if (prevRaw !== null) writeFileSync(cfgPath, prevRaw);
     else if (existsSync(cfgPath)) rmSync(cfgPath, { force: true });
   }
 });
@@ -115,11 +120,12 @@ test('syntax highlighter renders ANSI markdown', () => {
   assert.ok(out.includes('const'));
 });
 
-test('vault encrypts config.db, session.db, and spectra.lock and detects Notepad edits', () => {
+test('vault encrypts config.db, session.db, chats, and spectra.lock and detects Notepad edits', () => {
   const cfgPath = getConfigFile();
   const sessPath = getSessionFile();
-  const prevCfg = existsSync(cfgPath) ? readFileSync(cfgPath, 'utf-8') : null;
-  const prevSess = existsSync(sessPath) ? readFileSync(sessPath, 'utf-8') : null;
+  const prevCfg = existsSync(cfgPath) ? readFileSync(cfgPath) : null;
+  const prevSess = existsSync(sessPath) ? readFileSync(sessPath) : null;
+  const testChatId = 'test_vault_chat';
 
   try {
     assert.equal(verifyFirebaseIntegrity(), true);
@@ -134,38 +140,49 @@ test('vault encrypts config.db, session.db, and spectra.lock and detects Notepad
       linked: true,
       linkedAt: new Date().toISOString(),
     });
-    const rawSess = readFileSync(sessPath, 'utf-8');
-    assert.ok(rawSess.startsWith('SPECTRA_ENC_V4:'));
-    assert.equal(rawSess.includes('u1@example.com'), false);
+    const rawSess = readFileSync(sessPath);
+    assert.equal(rawSess.subarray(0, 6).toString('ascii'), 'SPXDB4');
+    assert.equal(rawSess.includes(Buffer.from('u1@example.com')), false);
     assert.equal(loadSession()?.uid, 'u1');
 
-    // Rewriting encrypted file in Notepad must fail auth-tag and invalidate session
-    writeFileSync(sessPath, rawSess.slice(0, -6) + 'AAAAAA', 'utf-8');
+    // Rewriting even 1 byte in encrypted file must fail GCM auth tag and invalidate session
+    const mutated = Buffer.from(rawSess);
+    mutated[mutated.length - 1] ^= 0xff;
+    writeFileSync(sessPath, mutated);
     assert.equal(loadSession(), null);
+
+    // Chats are stored as encrypted binary .sdat and legacy .json chats are migrated & removed
+    saveChat(testChatId, [{ role: 'user', content: 'secret workspace prompt' }], 'openrouter', 'deepseek/deepseek-chat');
+    const sdatPath = join(getChatsDir(), `${testChatId}.sdat`);
+    const rawChat = readFileSync(sdatPath);
+    assert.equal(rawChat.subarray(0, 6).toString('ascii'), 'SPXDB4');
+    assert.equal(rawChat.includes(Buffer.from('secret workspace prompt')), false);
+    assert.equal(loadChat(testChatId)?.messages[0]?.content, 'secret workspace prompt');
 
     // Tampering lock file must trigger lock
     const lockPath = getGuardLockPaths()[0];
     resetGuardLock();
-    const rawLock = readFileSync(lockPath, 'utf-8');
-    assert.ok(rawLock.startsWith('SPECTRA_ENC_V4:'));
+    const rawLock = readFileSync(lockPath);
+    assert.equal(rawLock.subarray(0, 6).toString('ascii'), 'SPXDB4');
     writeFileSync(lockPath, '{"blocked":false,"strikes":0}', 'utf-8');
     const tamperedGuard = readGuardState();
     assert.equal(tamperedGuard.blocked, true);
     assert.equal(tamperedGuard.strikes, 2);
   } finally {
+    deleteChat(testChatId);
     resetGuardLock();
     clearSession();
-    if (prevCfg !== null) writeFileSync(cfgPath, prevCfg, 'utf-8');
+    if (prevCfg !== null) writeFileSync(cfgPath, prevCfg);
     else if (existsSync(cfgPath)) rmSync(cfgPath, { force: true });
-    if (prevSess !== null) writeFileSync(sessPath, prevSess, 'utf-8');
+    if (prevSess !== null) writeFileSync(sessPath, prevSess);
   }
 });
 
 test('GUI HTTP + SSE server serves UI and enforces 2-strike guard when linked', async () => {
   const cfgPath = getConfigFile();
   const sessPath = getSessionFile();
-  const prevCfg = existsSync(cfgPath) ? readFileSync(cfgPath, 'utf-8') : null;
-  const prevSess = existsSync(sessPath) ? readFileSync(sessPath, 'utf-8') : null;
+  const prevCfg = existsSync(cfgPath) ? readFileSync(cfgPath) : null;
+  const prevSess = existsSync(sessPath) ? readFileSync(sessPath) : null;
 
   const cfg = defaultConfig();
   resetGuardLock(cfg);
@@ -211,9 +228,9 @@ test('GUI HTTP + SSE server serves UI and enforces 2-strike guard when linked', 
   } finally {
     resetGuardLock(cfg);
     clearSession();
-    if (prevCfg !== null) writeFileSync(cfgPath, prevCfg, 'utf-8');
+    if (prevCfg !== null) writeFileSync(cfgPath, prevCfg);
     else if (existsSync(cfgPath)) rmSync(cfgPath, { force: true });
-    if (prevSess !== null) writeFileSync(sessPath, prevSess, 'utf-8');
+    if (prevSess !== null) writeFileSync(sessPath, prevSess);
     await new Promise(resolve => server.close(resolve));
   }
 });

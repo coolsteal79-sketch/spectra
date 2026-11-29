@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="solar_obsidian">
+<html lang="en" data-theme="solar_obsidian">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -20,8 +20,11 @@
 [data-theme="monokai_pro"]{--bg:#19171a;--sidebar:#211f23;--surface:#2c292e;--hover:#37333a;--accent:#ff6188;--secondary:#a9dc76}
 [data-theme="sakura_dark"]{--bg:#130b14;--sidebar:#1c101d;--surface:#281729;--hover:#351f36;--accent:#f9a8d4;--secondary:#c084fc}
 
+@keyframes panelReveal{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);display:flex;height:100vh;overflow:hidden;font-size:14px}
 .sidebar{width:260px;background:var(--sidebar);border-inline-end:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+.sb-head svg{filter:drop-shadow(0 4px 12px rgba(255,107,53,.28))}
+.gate-box,.welcome,.msg{animation:panelReveal .32s cubic-bezier(.22,1,.36,1) both}
 .sb-head{padding:14px 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border)}
 .sb-head strong{font-size:16px;letter-spacing:.4px}
 .sb-actions{padding:10px;display:flex;flex-direction:column;gap:6px}
@@ -124,16 +127,16 @@ pre.code-block{padding:10px 12px;overflow-x:auto;font-family:Consolas,monospace;
     <button class="btn-side" onclick="openSettings()"><span data-i18n="gui_settings">Settings</span></button>
   </div>
   <div class="folder-box">
-    <div style="font-weight:600">Allowed Folder</div>
+    <div style="font-weight:600" data-i18n="gui_allowed_folder">Allowed Folder</div>
     <div class="folder-path" id="wsPathLabel">-</div>
     <button class="folder-btn" onclick="pickFolder()" data-i18n="gui_pick_folder">Choose Folder</button>
   </div>
   <div class="sb-list" id="chatList"></div>
   <div class="account-card">
-    <div id="accEmail" style="font-weight:600">Not linked</div>
+    <div id="accEmail" style="font-weight:600" data-i18n="gui_not_linked">Not linked</div>
     <div style="display:flex;gap:6px">
-      <button class="folder-btn" id="accLinkBtn" onclick="linkAccount()">Sign In / Link</button>
-      <button class="folder-btn" id="accLogoutBtn" onclick="logoutAccount()" style="display:none;color:var(--red)">Sign Out</button>
+      <button class="folder-btn" id="accLinkBtn" onclick="linkAccount()" data-i18n="gui_sign_in_link">Sign In / Link</button>
+      <button class="folder-btn" id="accLogoutBtn" onclick="logoutAccount()" style="display:none;color:var(--red)" data-i18n="gui_sign_out">Sign Out</button>
     </div>
   </div>
 </aside>
@@ -146,7 +149,8 @@ pre.code-block{padding:10px 12px;overflow-x:auto;font-family:Consolas,monospace;
     <span class="pill" id="modePill" onclick="toggleMode()">VISIBILITY</span>
     <span class="pill" id="guardPill" onclick="openSettings(2)">Guard 0/2</span>
     <div class="spacer"></div>
-    <button class="btn-sec" onclick="toggleTerminal()" style="padding:4px 10px;font-size:12px">Shell</button>
+    <select id="langQuick" class="pill" aria-label="Language" onchange="patchSettings({lang:this.value})" style="color:var(--text);outline:none"></select>
+    <button class="btn-sec" onclick="toggleTerminal()" style="padding:4px 10px;font-size:12px" data-i18n="gui_shell">Shell</button>
   </div>
 
   <div class="banner admin" id="adminBanner"></div>
@@ -194,15 +198,21 @@ function t(k){return dict[k]||k;}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 
 function applyState(){
+  document.documentElement.lang = cfg.lang || 'en';
   document.documentElement.dataset.theme = cfg.theme || 'solar_obsidian';
   document.documentElement.dir = state?.rtl ? 'rtl' : 'ltr';
   document.querySelectorAll('[data-i18n]').forEach(el=>{
     const k=el.getAttribute('data-i18n'); if(k&&dict[k]) el.textContent=dict[k];
   });
+  const lq = document.getElementById('langQuick');
+  if(lq && Array.isArray(state?.languages)){
+    lq.innerHTML = state.languages.map(l=>`<option value="${esc(l.code)}" ${l.code===cfg.lang?'selected':''}>${esc(l.code.toUpperCase())}</option>`).join('');
+  }
+  document.getElementById('termIn').placeholder = t('gui_term_placeholder');
   document.getElementById('wsPathLabel').textContent = cfg.workspace || '-';
   document.getElementById('modelPill').textContent = `${cfg.provider} / ${cfg.model}`;
   document.getElementById('modePill').textContent = (cfg.mode||'visibility').toUpperCase();
-  document.getElementById('guardPill').textContent = guard.blocked ? `LOCKED (${guard.strikes}/2)` : `Guard ${guard.strikes}/2`;
+  document.getElementById('guardPill').textContent = guard.blocked ? `${t('gui_blocked').toUpperCase()} (${guard.strikes}/2)` : `${t('gui_guard')} ${guard.strikes}/2`;
 
   const accEl = document.getElementById('accEmail');
   const linkBtn = document.getElementById('accLinkBtn');
@@ -212,7 +222,7 @@ function applyState(){
     linkBtn.style.display = 'none';
     outBtn.style.display = 'block';
   } else {
-    accEl.textContent = 'Spectra ID: Not linked';
+    accEl.textContent = `Spectra ID: ${t('gui_not_linked')}`;
     linkBtn.style.display = 'block';
     outBtn.style.display = 'none';
   }
@@ -250,7 +260,7 @@ function renderChatList(){
 function renderWelcome(){
   const w = document.getElementById('chatWrap');
   if(!account.linked){
-    w.innerHTML = `<div class="gate-box"><h2>Spectra ID Required</h2><p style="color:var(--dim);font-size:13px">Sign in on the web portal and confirm linking to activate Spectra.</p><button class="btn-pri" onclick="linkAccount()">Sign In & Link Spectra ID</button></div>`;
+    w.innerHTML = `<div class="gate-box"><h2>${esc(t('gui_gate_title'))}</h2><p style="color:var(--dim);font-size:13px">${esc(t('gui_gate_sub'))}</p><button class="btn-pri" onclick="linkAccount()">${esc(t('gui_gate_btn'))}</button></div>`;
     return;
   }
   w.innerHTML = `<div class="welcome" id="welcome"><h2>${esc(t('gui_welcome_title'))}</h2><p>${esc(t('gui_welcome_sub'))}</p></div>`;
@@ -409,30 +419,30 @@ function renderSettings(){
   const p=state.providers.find(x=>x.id===draft.provider)||state.providers[0];
   if(activeTab===0){
     b.innerHTML=`
-      <div class="field"><label>Provider</label><select onchange="draft.provider=this.value;draft.model=(state.providers.find(x=>x.id===this.value)?.defaultModel||'');renderSettings()">${state.providers.map(x=>`<option value="${x.id}" ${x.id===draft.provider?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
-      <div class="field"><label>Profile / Model</label><select onchange="draft.model=this.value;document.getElementById('cMod').value=this.value">${(p?.models||[]).map(m=>`<option value="${esc(m)}" ${m===draft.model?'selected':''}>${esc(m)}</option>`).join('')}</select></div>
-      <div class="field"><label>Custom Model</label><input id="cMod" value="${esc(draft.model||'')}" oninput="draft.model=this.value"></div>
-      <div class="field"><label>API Key ${account.hasGiftedKey?'(Gift key active)':''}</label><input type="password" value="${esc(draft.apiKey||'')}" oninput="draft.apiKey=this.value"></div>
-      <div class="field"><label>Temperature (${draft.temperature})</label><input type="range" min="0" max="2" step="0.1" value="${draft.temperature}" oninput="draft.temperature=Number(this.value);this.previousElementSibling.textContent='Temperature ('+this.value+')'"></div>`;
+      <div class="field"><label>${esc(t('gui_provider'))}</label><select onchange="draft.provider=this.value;draft.model=(state.providers.find(x=>x.id===this.value)?.defaultModel||'');renderSettings()">${state.providers.map(x=>`<option value="${x.id}" ${x.id===draft.provider?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>${esc(t('gui_profile_model'))}</label><select onchange="draft.model=this.value;document.getElementById('cMod').value=this.value">${(p?.models||[]).map(m=>`<option value="${esc(m)}" ${m===draft.model?'selected':''}>${esc(m)}</option>`).join('')}</select></div>
+      <div class="field"><label>${esc(t('gui_custom_model'))}</label><input id="cMod" value="${esc(draft.model||'')}" oninput="draft.model=this.value"></div>
+      <div class="field"><label>${esc(t('gui_api_key'))} ${account.hasGiftedKey?esc(t('gui_gift_active')):''}</label><input type="password" value="${esc(draft.apiKey||'')}" oninput="draft.apiKey=this.value"></div>
+      <div class="field"><label>${esc(t('gui_temp'))} (${draft.temperature})</label><input type="range" min="0" max="2" step="0.1" value="${draft.temperature}" oninput="draft.temperature=Number(this.value);this.previousElementSibling.textContent=t('gui_temp')+' ('+this.value+')'"></div>`;
   } else if(activeTab===1){
     b.innerHTML=`
-      <div class="field"><label>Allowed Working Folder</label><input value="${esc(draft.workspace||'')}" oninput="draft.workspace=this.value"></div>
-      <div class="field"><label>Mode</label><select onchange="draft.mode=this.value"><option value="visibility" ${draft.mode==='visibility'?'selected':''}>Visibility</option><option value="turbo" ${draft.mode==='turbo'?'selected':''}>Turbo</option></select></div>
-      <div class="field"><label>Shell</label><select onchange="draft.shell=this.value"><option value="powershell" ${draft.shell==='powershell'?'selected':''}>PowerShell</option><option value="cmd" ${draft.shell==='cmd'?'selected':''}>CMD</option><option value="bash" ${draft.shell==='bash'?'selected':''}>Bash</option></select></div>
-      <div class="field"><label>Language</label><select onchange="draft.lang=this.value">${state.languages.map(l=>`<option value="${l.code}" ${l.code===draft.lang?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div>
-      <div class="field"><label>Theme</label><select onchange="draft.theme=this.value;document.documentElement.dataset.theme=this.value">${state.themes.map(th=>`<option value="${th.id}" ${th.id===draft.theme?'selected':''}>${esc(th.name)}</option>`).join('')}</select></div>`;
+      <div class="field"><label>${esc(t('gui_allowed_folder'))}</label><input value="${esc(draft.workspace||'')}" oninput="draft.workspace=this.value"></div>
+      <div class="field"><label>${esc(t('gui_mode'))}</label><select onchange="draft.mode=this.value"><option value="visibility" ${draft.mode==='visibility'?'selected':''}>Visibility</option><option value="turbo" ${draft.mode==='turbo'?'selected':''}>Turbo</option></select></div>
+      <div class="field"><label>${esc(t('gui_shell'))}</label><select onchange="draft.shell=this.value"><option value="powershell" ${draft.shell==='powershell'?'selected':''}>PowerShell</option><option value="cmd" ${draft.shell==='cmd'?'selected':''}>CMD</option><option value="bash" ${draft.shell==='bash'?'selected':''}>Bash</option></select></div>
+      <div class="field"><label>${esc(t('gui_lang'))}</label><select onchange="draft.lang=this.value">${state.languages.map(l=>`<option value="${l.code}" ${l.code===draft.lang?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>${esc(t('gui_theme'))}</label><select onchange="draft.theme=this.value;document.documentElement.dataset.theme=this.value">${state.themes.map(th=>`<option value="${th.id}" ${th.id===draft.theme?'selected':''}>${esc(th.name)}</option>`).join('')}</select></div>`;
   } else {
     b.innerHTML=`
-      <div class="field"><label>Spectra ID</label><input readonly value="${esc(account.email || 'Not linked')}"></div>
-      <div class="field"><label>Windows Guard</label><input readonly value="${guard.blocked?'LOCKED (2/2)':guard.strikes+'/2 strikes'} — ${esc(guard.lockPath)}"></div>
-      <div class="field"><label>Admin Message</label><textarea readonly rows="2">${esc(account.adminMessage || 'None')}</textarea></div>`;
+      <div class="field"><label>Spectra ID</label><input readonly value="${esc(account.email || t('gui_not_linked'))}"></div>
+      <div class="field"><label>${esc(t('gui_win_guard'))}</label><input readonly value="${guard.blocked?t('gui_blocked').toUpperCase()+' (2/2)':guard.strikes+'/2'} — ${esc(guard.lockPath)}"></div>
+      <div class="field"><label>${esc(t('gui_admin_msg'))}</label><textarea readonly rows="2">${esc(account.adminMessage || t('gui_none'))}</textarea></div>`;
   }
 }
 
 async function patchSettings(patch){
   const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)});
   const d=await r.json();
-  if(d.ok&&d.state){ state=d.state; cfg=state.config; dict=state.i18n; account=state.account; guard=state.guard; applyState(); }
+  if(d.ok&&d.state){ state=d.state; cfg=state.config; dict=state.i18n; account=state.account; guard=state.guard; applyState(); if(!state.history?.length && !document.querySelector('.msg')) renderWelcome(); }
 }
 async function saveSettings(){ await patchSettings(draft); closeSettings(); }
 

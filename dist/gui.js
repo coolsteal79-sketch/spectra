@@ -199,7 +199,7 @@ export function createGuiServer(cfg, projectRoot) {
             return;
         }
         if (req.method === 'POST' && path === '/api/auth/link') {
-            const flow = await startBrowserLinkFlow();
+            const flow = await startBrowserLinkFlow(cfg.lang);
             const state = await buildStatePayload();
             sendJson(res, 200, { ok: flow.ok, reason: flow.reason, state });
             return;

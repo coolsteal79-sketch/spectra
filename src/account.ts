@@ -229,7 +229,7 @@ export async function syncAccountWithFirestore(cfg: SpectraConfig): Promise<Acco
   }
 }
 
-export function startBrowserLinkFlow(): Promise<{ ok: boolean; session?: SpectraSession; reason?: string }> {
+export function startBrowserLinkFlow(lang = 'en'): Promise<{ ok: boolean; session?: SpectraSession; reason?: string }> {
   return new Promise((resolveFlow) => {
     if (!verifyFirebaseIntegrity()) {
       resolveFlow({ ok: false, reason: 'integrity_failed' });
@@ -305,7 +305,7 @@ export function startBrowserLinkFlow(): Promise<{ ok: boolean; session?: Spectra
 
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address() as { port: number };
-      const authUrl = `${AUTH_SITE_BASE}/auth.html?port=${addr.port}&nonce=${nonce}`;
+      const authUrl = `${AUTH_SITE_BASE}/auth.html?port=${addr.port}&nonce=${nonce}&lang=${encodeURIComponent(lang)}`;
       console.log(`\n  Sign in & link Spectra ID:\n  ${authUrl}\n`);
       openExternalUrl(authUrl);
     });

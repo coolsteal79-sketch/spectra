@@ -30,6 +30,10 @@ export function saveChat(
   };
 
   writeEncryptedFile(join(dir, `${id}.sdat`), session);
+  const legacyPath = join(dir, `${id}.json`);
+  if (existsSync(legacyPath)) {
+    try { rmSync(legacyPath, { force: true }); } catch { /* ignore */ }
+  }
 }
 
 export function loadChat(id: string): ChatSession | null {
@@ -37,12 +41,16 @@ export function loadChat(id: string): ChatSession | null {
   const encPath = join(getChatsDir(), `${safeId}.sdat`);
   const encRes = readEncryptedFile<ChatSession>(encPath);
   if (encRes.ok && encRes.data) return encRes.data;
+  if (!encRes.missing && encRes.tampered) return null;
 
-  // Backward-compatible read of old JSON chat if present
+  // Migrate legacy unencrypted JSON chat to encrypted .sdat and delete plaintext
   const legacyPath = join(getChatsDir(), `${safeId}.json`);
   if (existsSync(legacyPath)) {
     try {
-      return JSON.parse(readFileSync(legacyPath, 'utf-8')) as ChatSession;
+      const parsed = JSON.parse(readFileSync(legacyPath, 'utf-8')) as ChatSession;
+      writeEncryptedFile(encPath, parsed);
+      rmSync(legacyPath, { force: true });
+      return parsed;
     } catch {
       return null;
     }

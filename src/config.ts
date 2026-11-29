@@ -110,7 +110,7 @@ const VALID_LANGS = new Set<LangCode>(['en', 'ru', 'uk', 'es', 'de', 'fr', 'zh',
 
 export function defaultConfig(): SpectraConfig {
   return {
-    lang: 'ru',
+    lang: 'en',
     provider: 'openrouter',
     apiKey: '',
     model: 'deepseek/deepseek-chat',

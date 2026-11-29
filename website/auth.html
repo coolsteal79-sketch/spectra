@@ -1,61 +1,69 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-  <title>Spectra ID — Вход и регистрация</title>
+  <title>Spectra ID — Sign In &amp; Register</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="bg-aurora" aria-hidden="true"></div>
   <main class="auth-wrap">
     <section class="auth-card">
-      <div class="auth-head">
-        <svg width="40" height="40" viewBox="0 0 64 64" fill="none">
-          <defs><linearGradient id="sg" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#ff6b35"/><stop offset="100%" stop-color="#fbbf24"/></linearGradient></defs>
-          <rect x="4" y="4" width="56" height="56" rx="16" fill="#181524" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
-          <path d="M44 18H24L18 25L24 32H40L46 39L40 46H20" stroke="url(#sg)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <div>
-          <h1>Spectra ID</h1>
-          <p id="subTitle">Войдите или создайте аккаунт</p>
+      <div class="card-top">
+        <div class="auth-head">
+          <svg class="logo-mark" width="42" height="42" viewBox="0 0 64 64" fill="none" aria-label="Spectra logo">
+            <defs><linearGradient id="sg" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#ff6b35"/><stop offset="100%" stop-color="#fbbf24"/></linearGradient></defs>
+            <rect x="4" y="4" width="56" height="56" rx="16" fill="#181524" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
+            <path d="M44 18H24L18 25L24 32H40L46 39L40 46H20" stroke="url(#sg)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div>
+            <h1>Spectra ID</h1>
+            <p id="subTitle">Sign in or create an account</p>
+          </div>
+        </div>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" id="langEn">EN</button>
+          <button type="button" class="lang-btn" id="langRu">RU</button>
         </div>
       </div>
 
-      <div class="tabs" role="tablist">
-        <button class="tab-btn active" id="tabLogin" type="button">Вход</button>
-        <button class="tab-btn" id="tabRegister" type="button">Регистрация</button>
+      <div class="tabs stagger-1" role="tablist">
+        <button class="tab-btn active" id="tabLogin" type="button">Sign In</button>
+        <button class="tab-btn" id="tabRegister" type="button">Register</button>
       </div>
 
       <div id="statusBox" class="status" role="alert"></div>
 
-      <form id="authForm" style="display:flex;flex-direction:column;gap:14px" novalidate>
+      <form id="authForm" class="stagger-2" style="display:flex;flex-direction:column;gap:14px" novalidate>
         <div class="field">
-          <label for="email">Email</label>
+          <label for="email" id="lblEmail">Email</label>
           <div class="input-wrap">
             <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="name@example.com" required>
           </div>
         </div>
 
         <div class="field">
-          <label for="password">Пароль</label>
+          <label for="password" id="lblPass">Password</label>
           <div class="input-wrap">
-            <input id="password" type="password" autocomplete="current-password" placeholder="Минимум 6 символов" required style="padding-right:64px">
-            <button type="button" class="eye-btn" id="togglePass">Показать</button>
+            <input id="password" type="password" autocomplete="current-password" placeholder="At least 6 characters" required style="padding-right:64px">
+            <button type="button" class="eye-btn" id="togglePass">Show</button>
           </div>
         </div>
 
-        <button class="btn btn-pri" id="btnSubmit" type="submit">Войти в Spectra ID</button>
+        <button class="btn btn-pri" id="btnSubmit" type="submit">Sign In to Spectra ID</button>
       </form>
 
-      <div class="divider">или</div>
+      <div class="divider stagger-3" id="dividerTxt">or</div>
 
-      <button class="btn btn-out" id="btnGoogle" type="button">
-        <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z"/></svg>
-        Продолжить с Google
+      <button class="btn btn-out stagger-3" id="btnGoogle" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z"/></svg>
+        <span id="googleTxt">Continue with Google</span>
       </button>
 
-      <div style="text-align:center;font-size:12px;color:var(--dim)">
-        <a href="index.html">← На главную Spectra</a>
+      <div class="foot-links stagger-4">
+        <a id="backHome" href="index.html">← Back to Spectra Portal</a>
+        <a href="link.html" id="goLinkHint">Link CLI →</a>
       </div>
     </section>
   </main>
@@ -74,32 +82,126 @@
     } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
     import { firebaseConfig } from './firebase-config.js';
 
+    const I18N = {
+      en: {
+        pageTitle: 'Spectra ID — Sign In & Register',
+        subTitle: 'Sign in or create an account',
+        tabLogin: 'Sign In',
+        tabRegister: 'Register',
+        lblEmail: 'Email',
+        lblPass: 'Password',
+        passPh: 'At least 6 characters',
+        show: 'Show',
+        hide: 'Hide',
+        submitLogin: 'Sign In to Spectra ID',
+        submitReg: 'Create Spectra ID',
+        or: 'or',
+        google: 'Continue with Google',
+        back: '← Back to Spectra Portal',
+        linkHint: 'Link CLI →',
+        errNotConfigured: 'Firebase project is not connected yet: create a project in Firebase Console and add its Web SDK config to firebase-config.js.',
+        errBadCreds: 'Invalid email or password.',
+        errInUse: 'This email is already registered. Switch to "Sign In".',
+        errWeak: 'Password must be at least 6 characters.',
+        errEmail: 'Enter a valid email address.',
+        errDomain: 'Domain is not added to Firebase Authorized Domains.',
+        errPopup: 'Popup was blocked by browser. Please allow popups and try again.',
+        errAuth: 'Authentication failed.',
+        errFields: 'Enter email and password (at least 6 characters).',
+        okRedirect: 'Signed in. Opening linking confirmation...',
+      },
+      ru: {
+        pageTitle: 'Spectra ID — Вход и регистрация',
+        subTitle: 'Войдите или создайте аккаунт',
+        tabLogin: 'Вход',
+        tabRegister: 'Регистрация',
+        lblEmail: 'Email',
+        lblPass: 'Пароль',
+        passPh: 'Минимум 6 символов',
+        show: 'Показать',
+        hide: 'Скрыть',
+        submitLogin: 'Войти в Spectra ID',
+        submitReg: 'Создать Spectra ID',
+        or: 'или',
+        google: 'Продолжить с Google',
+        back: '← На портал Spectra',
+        linkHint: 'Связать CLI →',
+        errNotConfigured: 'Firebase проект ещё не подключён: создайте проект в Firebase Console и добавьте его SDK-конфиг в firebase-config.js.',
+        errBadCreds: 'Неверный email или пароль.',
+        errInUse: 'Этот email уже зарегистрирован. Переключитесь на «Вход».',
+        errWeak: 'Пароль должен содержать минимум 6 символов.',
+        errEmail: 'Введите корректный email.',
+        errDomain: 'Домен не добавлен в Firebase Authorized Domains.',
+        errPopup: 'Браузер заблокировал окно входа. Повторите попытку.',
+        errAuth: 'Ошибка авторизации.',
+        errFields: 'Укажите email и пароль (минимум 6 символов).',
+        okRedirect: 'Вход выполнен. Переход на подтверждение связывания...',
+      },
+    };
+
     const params = new URLSearchParams(location.search);
     const port = params.get('port') || '';
     const nonce = params.get('nonce') || '';
+    let lang = params.get('lang') || localStorage.getItem('spectra_web_lang') || 'en';
+    if (!I18N[lang]) lang = 'en';
+
     const statusBox = document.getElementById('statusBox');
     const tabLogin = document.getElementById('tabLogin');
     const tabRegister = document.getElementById('tabRegister');
     const btnSubmit = document.getElementById('btnSubmit');
     const passInput = document.getElementById('password');
+    const togglePass = document.getElementById('togglePass');
     let mode = 'login';
+    let lastErrKey = '';
 
-    function showStatus(msg, err = false) {
+    function tx(k) { return (I18N[lang] || I18N.en)[k] || k; }
+
+    function showStatus(msg, err = false, i18nKey = '') {
+      lastErrKey = i18nKey;
       statusBox.textContent = msg;
       statusBox.className = 'status show ' + (err ? 'err' : 'ok');
     }
 
+    function applyLang(next) {
+      lang = I18N[next] ? next : 'en';
+      localStorage.setItem('spectra_web_lang', lang);
+      document.documentElement.lang = lang;
+      document.title = tx('pageTitle');
+      document.getElementById('subTitle').textContent = tx('subTitle');
+      tabLogin.textContent = tx('tabLogin');
+      tabRegister.textContent = tx('tabRegister');
+      document.getElementById('lblEmail').textContent = tx('lblEmail');
+      document.getElementById('lblPass').textContent = tx('lblPass');
+      passInput.placeholder = tx('passPh');
+      togglePass.textContent = passInput.type === 'password' ? tx('show') : tx('hide');
+      btnSubmit.textContent = mode === 'login' ? tx('submitLogin') : tx('submitReg');
+      document.getElementById('dividerTxt').textContent = tx('or');
+      document.getElementById('googleTxt').textContent = tx('google');
+      document.getElementById('backHome').textContent = tx('back');
+      document.getElementById('goLinkHint').textContent = tx('linkHint');
+      document.getElementById('langEn').classList.toggle('active', lang === 'en');
+      document.getElementById('langRu').classList.toggle('active', lang === 'ru');
+      const qs = new URLSearchParams(location.search);
+      qs.set('lang', lang);
+      document.getElementById('backHome').href = 'index.html?lang=' + encodeURIComponent(lang);
+      document.getElementById('goLinkHint').href = 'link.html?' + qs.toString();
+      if (lastErrKey && statusBox.classList.contains('show')) {
+        statusBox.textContent = tx(lastErrKey);
+      }
+    }
+
+    document.getElementById('langEn').onclick = () => applyLang('en');
+    document.getElementById('langRu').onclick = () => applyLang('ru');
+
     function friendlyError(e) {
       const code = e?.code || '';
-      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
-        return 'Неверный email или пароль.';
-      }
-      if (code === 'auth/email-already-in-use') return 'Этот email уже зарегистрирован. Переключитесь на «Вход».';
-      if (code === 'auth/weak-password') return 'Пароль должен содержать минимум 6 символов.';
-      if (code === 'auth/invalid-email') return 'Введите корректный email.';
-      if (code === 'auth/unauthorized-domain') return 'Домен не добавлен в Firebase Authorized Domains.';
-      if (code === 'auth/popup-blocked') return 'Браузер заблокировал окно входа. Повторите попытку.';
-      return e?.message || 'Ошибка авторизации.';
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') return tx('errBadCreds');
+      if (code === 'auth/email-already-in-use') return tx('errInUse');
+      if (code === 'auth/weak-password') return tx('errWeak');
+      if (code === 'auth/invalid-email') return tx('errEmail');
+      if (code === 'auth/unauthorized-domain') return tx('errDomain');
+      if (code === 'auth/popup-blocked') return tx('errPopup');
+      return e?.message || tx('errAuth');
     }
 
     function setMode(next) {
@@ -107,27 +209,30 @@
       tabLogin.classList.toggle('active', mode === 'login');
       tabRegister.classList.toggle('active', mode === 'register');
       passInput.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
-      btnSubmit.textContent = mode === 'login' ? 'Войти в Spectra ID' : 'Создать Spectra ID';
+      btnSubmit.textContent = mode === 'login' ? tx('submitLogin') : tx('submitReg');
       statusBox.classList.remove('show');
     }
     tabLogin.onclick = () => setMode('login');
     tabRegister.onclick = () => setMode('register');
 
-    document.getElementById('togglePass').onclick = () => {
+    togglePass.onclick = () => {
       const hidden = passInput.type === 'password';
       passInput.type = hidden ? 'text' : 'password';
-      document.getElementById('togglePass').textContent = hidden ? 'Скрыть' : 'Показать';
+      togglePass.textContent = hidden ? tx('hide') : tx('show');
     };
 
     const goToLinkPage = () => {
       const qs = new URLSearchParams();
       if (port) qs.set('port', port);
       if (nonce) qs.set('nonce', nonce);
-      location.href = 'link.html' + (qs.toString() ? '?' + qs.toString() : '');
+      qs.set('lang', lang);
+      location.href = 'link.html?' + qs.toString();
     };
 
+    applyLang(lang);
+
     if (!firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith('__')) {
-      showStatus('Firebase проект ещё не подключён: создайте проект в Firebase Console и добавьте его SDK-конфиг в firebase-config.js.', true);
+      showStatus(tx('errNotConfigured'), true, 'errNotConfigured');
       btnSubmit.disabled = true;
       document.getElementById('btnGoogle').disabled = true;
     } else {
@@ -140,8 +245,8 @@
 
       onAuthStateChanged(auth, (user) => {
         if (user) {
-          showStatus('Вход выполнен. Переход на страницу связывания...');
-          setTimeout(goToLinkPage, 300);
+          showStatus(tx('okRedirect'), false, 'okRedirect');
+          setTimeout(goToLinkPage, 320);
         }
       });
 
@@ -150,7 +255,7 @@
         const email = document.getElementById('email').value.trim();
         const pass = passInput.value;
         if (!email || pass.length < 6) {
-          showStatus('Укажите email и пароль (минимум 6 символов).', true);
+          showStatus(tx('errFields'), true, 'errFields');
           return;
         }
         btnSubmit.disabled = true;

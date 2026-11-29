@@ -101,7 +101,7 @@ const VALID_THEMES = new Set([
 const VALID_LANGS = new Set(['en', 'ru', 'uk', 'es', 'de', 'fr', 'zh', 'ja', 'ko', 'ar']);
 export function defaultConfig() {
     return {
-        lang: 'ru',
+        lang: 'en',
         provider: 'openrouter',
         apiKey: '',
         model: 'deepseek/deepseek-chat',

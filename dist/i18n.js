@@ -108,6 +108,28 @@ const en = {
     gui_skip_cmd: 'Skip',
     gui_copy: 'Copy',
     gui_copied: 'Copied',
+    gui_allowed_folder: 'Allowed Folder',
+    gui_not_linked: 'Not linked',
+    gui_sign_in_link: 'Sign In / Link',
+    gui_sign_out: 'Sign Out',
+    gui_shell: 'Shell',
+    gui_guard: 'Guard',
+    gui_gate_title: 'Spectra ID Required',
+    gui_gate_sub: 'Sign in on the web portal and confirm linking to activate Spectra.',
+    gui_gate_btn: 'Sign In & Link Spectra ID',
+    gui_provider: 'Provider',
+    gui_profile_model: 'Profile / Model',
+    gui_custom_model: 'Custom Model',
+    gui_api_key: 'API Key',
+    gui_gift_active: '(Gift key active)',
+    gui_temp: 'Temperature',
+    gui_mode: 'Mode',
+    gui_lang: 'Language',
+    gui_theme: 'Theme',
+    gui_win_guard: 'Windows Guard',
+    gui_admin_msg: 'Admin Message',
+    gui_none: 'None',
+    gui_term_placeholder: 'Run shell command...',
 };
 const ru = {
     app_name: 'Spectra',
@@ -205,6 +227,28 @@ const ru = {
     gui_skip_cmd: 'Пропустить',
     gui_copy: 'Копировать',
     gui_copied: 'Скопировано',
+    gui_allowed_folder: 'Рабочая папка',
+    gui_not_linked: 'Не привязан',
+    gui_sign_in_link: 'Войти / Связать',
+    gui_sign_out: 'Выйти',
+    gui_shell: 'Консоль',
+    gui_guard: 'Защита',
+    gui_gate_title: 'Требуется Spectra ID',
+    gui_gate_sub: 'Войдите на портале Spectra ID и подтвердите привязку для запуска.',
+    gui_gate_btn: 'Войти и связать Spectra ID',
+    gui_provider: 'Провайдер',
+    gui_profile_model: 'Профиль / Модель',
+    gui_custom_model: 'Своя модель',
+    gui_api_key: 'API-ключ',
+    gui_gift_active: '(Подарочный ключ активен)',
+    gui_temp: 'Температура',
+    gui_mode: 'Режим',
+    gui_lang: 'Язык',
+    gui_theme: 'Тема',
+    gui_win_guard: 'Защита Windows',
+    gui_admin_msg: 'Сообщение администратора',
+    gui_none: 'Нет',
+    gui_term_placeholder: 'Введите команду...',
 };
 const uk = {
     ...en,
@@ -329,7 +373,7 @@ const ar = {
     gui_cancel: 'إلغاء',
 };
 const TRANSLATIONS = { en, ru, uk, es, de, fr, zh, ja, ko, ar };
-let currentLang = 'ru';
+let currentLang = 'en';
 export function setLang(lang) {
     currentLang = TRANSLATIONS[lang] ? lang : 'en';
 }

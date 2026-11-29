@@ -1,62 +1,99 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Spectra — Terminal &amp; Studio Workspace</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Spectra ID — Portal</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <nav class="navbar">
-    <div class="nav-brand">
-      <svg width="32" height="32" viewBox="0 0 64 64" fill="none">
-        <defs><linearGradient id="sg" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#ff6b35"/><stop offset="100%" stop-color="#fbbf24"/></linearGradient></defs>
-        <rect x="4" y="4" width="56" height="56" rx="16" fill="#181524" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
-        <path d="M44 18H24L18 25L24 32H40L46 39L40 46H20" stroke="url(#sg)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      <span class="brand-text">Spectra</span>
-    </div>
-    <div class="nav-links">
-      <a href="#install">Install</a>
-      <a href="auth.html">Spectra ID</a>
-      <a href="https://github.com/coolsteal79-sketch/spectra" target="_blank">GitHub</a>
-    </div>
-  </nav>
-
-  <header class="hero">
-    <h1>Spectra <span class="accent">Workspace</span></h1>
-    <p class="tagline">
-      Terminal command runner, Studio interface, working-folder isolation, Spectra ID linking, and standalone Windows build without Node.js.
-    </p>
-    <div class="actions">
-      <a href="https://github.com/coolsteal79-sketch/spectra/releases/latest/download/Spectra.exe" class="btn btn-pri">Spectra.exe (No Node.js)</a>
-      <a href="downloads/spectra-full.zip" class="btn btn-sec" download>Full Archive (.zip)</a>
-      <a href="auth.html" class="btn btn-out">Spectra ID Sign In</a>
-    </div>
-  </header>
-
-  <section id="install" class="section">
-    <h2>Install</h2>
-    <div class="card">
-      <div class="card-head">Windows PowerShell</div>
-      <pre><code>irm https://coolsteal79-sketch.github.io/spectra/install.ps1 | iex</code></pre>
-    </div>
-    <div class="card">
-      <div class="card-head">Linux / macOS</div>
-      <pre><code>curl -fsSL https://coolsteal79-sketch.github.io/spectra/install.sh | bash</code></pre>
-    </div>
-    <div class="card">
-      <div class="card-head">Direct Files</div>
-      <div class="actions" style="justify-content:flex-start;margin-top:8px">
-        <a href="Spectra-Setup.cmd" class="btn btn-out" download>Spectra-Setup.cmd</a>
-        <a href="install.ps1" class="btn btn-out" download>install.ps1</a>
-        <a href="downloads/spectra-full.zip" class="btn btn-out" download>spectra-full.zip</a>
+  <div class="bg-aurora" aria-hidden="true"></div>
+  <main class="auth-wrap">
+    <section class="auth-card">
+      <div class="card-top">
+        <div class="auth-head">
+          <svg class="logo-mark" width="44" height="44" viewBox="0 0 64 64" fill="none" aria-label="Spectra logo">
+            <defs><linearGradient id="sg" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#ff6b35"/><stop offset="100%" stop-color="#fbbf24"/></linearGradient></defs>
+            <rect x="4" y="4" width="56" height="56" rx="16" fill="#181524" stroke="rgba(255,255,255,0.14)" stroke-width="2"/>
+            <path d="M44 18H24L18 25L24 32H40L46 39L40 46H20" stroke="url(#sg)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div>
+            <h1>Spectra ID</h1>
+            <p id="subTitle">Account portal &amp; CLI activation</p>
+          </div>
+        </div>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" id="langEn">EN</button>
+          <button type="button" class="lang-btn" id="langRu">RU</button>
+        </div>
       </div>
-    </div>
-  </section>
 
-  <footer class="footer">
-    Spectra v3.1 · <a href="https://github.com/coolsteal79-sketch/spectra">coolsteal79-sketch/spectra</a>
-  </footer>
+      <p class="stagger-1" id="portalDesc" style="font-size:.92rem;color:var(--dim)">
+        Sign in to your Spectra ID account to activate Spectra CLI &amp; Studio, or download the standalone app without Node.js.
+      </p>
+
+      <div class="actions stagger-2" style="flex-direction:column">
+        <a id="goAuth" href="auth.html" class="btn btn-pri">Sign In / Register</a>
+        <a id="goLink" href="link.html" class="btn btn-out">Link Spectra CLI</a>
+        <a id="goExe" href="https://github.com/coolsteal79-sketch/spectra/releases/latest/download/Spectra.exe" class="btn btn-out">Download Spectra.exe (No Node.js)</a>
+      </div>
+
+      <div class="foot-links stagger-3">
+        <span id="verTag">Spectra v3.1</span>
+        <a href="https://github.com/coolsteal79-sketch/spectra" target="_blank" rel="noopener">GitHub Repository</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DICT = {
+      en: {
+        title: 'Spectra ID — Portal',
+        sub: 'Account portal & CLI activation',
+        desc: 'Sign in to your Spectra ID account to activate Spectra CLI & Studio, or download the standalone app without Node.js.',
+        auth: 'Sign In / Register',
+        link: 'Link Spectra CLI',
+        exe: 'Download Spectra.exe (No Node.js)',
+        repo: 'GitHub Repository',
+      },
+      ru: {
+        title: 'Spectra ID — Портал',
+        sub: 'Вход в аккаунт и активация CLI',
+        desc: 'Войдите в Spectra ID для активации Spectra CLI и Studio или скачайте автономную программу без Node.js.',
+        auth: 'Вход / Регистрация',
+        link: 'Связать с Spectra CLI',
+        exe: 'Скачать Spectra.exe (без Node.js)',
+        repo: 'Репозиторий GitHub',
+      },
+    };
+    const qs = new URLSearchParams(location.search);
+    let lang = qs.get('lang') || localStorage.getItem('spectra_web_lang') || 'en';
+    if (!DICT[lang]) lang = 'en';
+
+    function applyLang(next) {
+      lang = DICT[next] ? next : 'en';
+      localStorage.setItem('spectra_web_lang', lang);
+      document.documentElement.lang = lang;
+      const t = DICT[lang];
+      document.title = t.title;
+      document.getElementById('subTitle').textContent = t.sub;
+      document.getElementById('portalDesc').textContent = t.desc;
+      document.getElementById('goAuth').textContent = t.auth;
+      document.getElementById('goLink').textContent = t.link;
+      document.getElementById('goExe').textContent = t.exe;
+      document.querySelector('.foot-links a').textContent = t.repo;
+      document.getElementById('langEn').classList.toggle('active', lang === 'en');
+      document.getElementById('langRu').classList.toggle('active', lang === 'ru');
+      const forward = new URLSearchParams(location.search);
+      forward.set('lang', lang);
+      const q = '?' + forward.toString();
+      document.getElementById('goAuth').href = 'auth.html' + q;
+      document.getElementById('goLink').href = 'link.html' + q;
+    }
+
+    document.getElementById('langEn').onclick = () => applyLang('en');
+    document.getElementById('langRu').onclick = () => applyLang('ru');
+    applyLang(lang);
+  </script>
 </body>
 </html>

@@ -20,6 +20,13 @@ export function saveChat(id, messages, provider, model, maxHistorySize = 100) {
         messages: nonSystem,
     };
     writeEncryptedFile(join(dir, `${id}.sdat`), session);
+    const legacyPath = join(dir, `${id}.json`);
+    if (existsSync(legacyPath)) {
+        try {
+            rmSync(legacyPath, { force: true });
+        }
+        catch { /* ignore */ }
+    }
 }
 export function loadChat(id) {
     const safeId = id.replace(/[^a-zA-Z0-9_-]/g, '');
@@ -27,11 +34,16 @@ export function loadChat(id) {
     const encRes = readEncryptedFile(encPath);
     if (encRes.ok && encRes.data)
         return encRes.data;
-    // Backward-compatible read of old JSON chat if present
+    if (!encRes.missing && encRes.tampered)
+        return null;
+    // Migrate legacy unencrypted JSON chat to encrypted .sdat and delete plaintext
     const legacyPath = join(getChatsDir(), `${safeId}.json`);
     if (existsSync(legacyPath)) {
         try {
-            return JSON.parse(readFileSync(legacyPath, 'utf-8'));
+            const parsed = JSON.parse(readFileSync(legacyPath, 'utf-8'));
+            writeEncryptedFile(encPath, parsed);
+            rmSync(legacyPath, { force: true });
+            return parsed;
         }
         catch {
             return null;

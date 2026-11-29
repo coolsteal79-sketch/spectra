@@ -207,7 +207,7 @@ export async function syncAccountWithFirestore(cfg) {
         };
     }
 }
-export function startBrowserLinkFlow() {
+export function startBrowserLinkFlow(lang = 'en') {
     return new Promise((resolveFlow) => {
         if (!verifyFirebaseIntegrity()) {
             resolveFlow({ ok: false, reason: 'integrity_failed' });
@@ -278,7 +278,7 @@ export function startBrowserLinkFlow() {
         const timeout = setTimeout(() => finish({ ok: false, reason: 'timeout' }), 5 * 60 * 1000);
         server.listen(0, '127.0.0.1', () => {
             const addr = server.address();
-            const authUrl = `${AUTH_SITE_BASE}/auth.html?port=${addr.port}&nonce=${nonce}`;
+            const authUrl = `${AUTH_SITE_BASE}/auth.html?port=${addr.port}&nonce=${nonce}&lang=${encodeURIComponent(lang)}`;
             console.log(`\n  Sign in & link Spectra ID:\n  ${authUrl}\n`);
             openExternalUrl(authUrl);
         });
